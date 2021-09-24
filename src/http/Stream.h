@@ -15,12 +15,15 @@
 #include "error/Error.h"
 #include "http/forward.h"
 #include "log/forward.h"
+#include "LogTags.h"
 #include "mem/forward.h"
 #include "servers/forward.h"
 #include "StoreIOBuffer.h"
 #if USE_DELAY_POOLS
 #include "MessageBucket.h"
 #endif
+
+class ClientHttpRequest;
 
 namespace Http
 {
