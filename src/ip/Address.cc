@@ -625,8 +625,8 @@ Ip::Address::getAddrInfo(struct addrinfo *&dst, int force) const
     memset(dst, 0, sizeof(struct addrinfo));
 
     // set defaults
-    // Mac OS X does not emit a flag indicating the output is numeric (IP address)
-#if _SQUID_APPLE_
+    // Mac OS X and AIX do not emit a flag indicating the output is numeric (IP address)
+#if _SQUID_APPLE_ || _SQUID_AIX_
     dst->ai_flags = 0;
 #else
     dst->ai_flags = AI_NUMERICHOST;
