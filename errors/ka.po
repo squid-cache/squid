@@ -559,7 +559,7 @@ msgstr "დაგენერირების დრო: %T, სერვი�
 msgid ""
 "HTTP/1.1 <q>Expect:</q> feature is being asked from an HTTP/1.0 software."
 msgstr ""
-"HTTP/1.1 <q>მოველოდი:</q> თვისების მოთხოვნა HTTP/1.0 პროგრამიდან ხდება."
+"HTTP/1.1 <q>Expect:</q> თვისების მოთხოვნა HTTP/1.0 პროგრამიდან ხდება."
 
 #: templates/ERR_URN_RESOLVE%2Bhtml.body.div.p:27-1
 msgid "Hey, don't expect too much from URNs on %T :)"
