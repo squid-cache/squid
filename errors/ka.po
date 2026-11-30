@@ -732,7 +732,7 @@ msgstr ""
 
 #: templates/error-details.txt+X509_V_ERR_CERT_NOT_YET_VALID.detail:45
 msgid "SSL Certificate is not valid before: %ssl_notbefore"
-msgstr "SSL სერტიფიკატი ვარგისი არაა თარიღამდე: %ssl_notafter"
+msgstr "SSL სერტიფიკატი ვარგისი არაა თარიღამდე: %ssl_notbefore"
 
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.div.ul.li:31-1
 msgid "Select Auto-detect proxy settings for this network"
