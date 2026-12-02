@@ -142,6 +142,8 @@ HttpReply::make304() const
     /* rv->content_range */
     /* rv->keep_alive */
     rv->sline.set(Http::ProtocolVersion(), Http::scNotModified, nullptr);
+    // persistent() checks http_ver, which our constructor set before sline was initialized
+    rv->http_ver = rv->sline.version;
 
     for (t = 0; ImsEntries[t] != Http::HdrType::OTHER; ++t) {
         if ((e = header.findEntry(ImsEntries[t])))
