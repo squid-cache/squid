@@ -13,13 +13,16 @@
 #include "parser/Tokenizer.h"
 #include "sbuf/Stream.h"
 
-/// Extracts quoted-string after the caller removes the initial '"'.
+/// Extracts a quoted-string from between DQUOTE prefix/suffix.
 /// \param http1p0 whether to prohibit \-escaped characters in quoted strings
 /// \throws InsufficientInput when input can be a token _prefix_
 /// \returns extracted quoted string (without quotes and with chars unescaped)
-static SBuf
-parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
+SBuf
+ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
+    if (!tok.skipOne(CharacterSet::DQUOTE))
+        return SBuf();
+
     /*
      * RFC 1945 - defines qdtext:
      *   inclusive of LWS (which includes CR and LF)
@@ -30,12 +33,12 @@ parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
                                           CharacterSet("", "!") +
                                           CharacterSet::CR + CharacterSet::LF + CharacterSet::HTAB + CharacterSet::SP;
     /*
-     * RFC 7230 - defines qdtext:
-     *   exclusive of CR and LF
+     * RFC 9110 - defines qdtext:
+     *   inclusive of HTAB and SP
      *   inclusive of 0x80-0xFF
-     *   includes 0x5C ('\') but only when part of quoted-pair
+     *   includes 0x5C ('\') and 0x22 (DQUOTE) only when part of quoted-pair
      */
-    static const CharacterSet qdtext1p1 = CharacterSet("qdtext (HTTP/1.1)", 0x23, 0x5B) +
+    static const CharacterSet qdtext1p1 = CharacterSet("qdtext (HTTP/1.1 and later)", 0x23, 0x5B) +
                                           CharacterSet("", "!") +
                                           CharacterSet("", 0x5D, 0x7E) +
                                           CharacterSet::HTAB + CharacterSet::SP +
@@ -51,11 +54,11 @@ parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
         if (tok.prefix(qdText, tokenChars))
             parsedToken.append(qdText);
 
-        if (!http1p0 && tok.skip('\\')) { // HTTP/1.1 allows quoted-pair, HTTP/1.0 does not
+        if (!http1p0 && tok.skip('\\')) { // HTTP allows quoted-pair, except HTTP/1.0 does not
             if (tok.atEnd())
                 break;
 
-            /* RFC 7230 section 3.2.6
+            /* RFC 9110 section 5.6.4
              *
              * The backslash octet ("\") can be used as a single-octet quoting
              * mechanism within quoted-string and comment constructs.  Recipients
@@ -73,7 +76,7 @@ parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
             continue;
         }
 
-        if (tok.skip('"'))
+        if (tok.skipOne(CharacterSet::DQUOTE))
             return parsedToken; // may be empty
 
         if (tok.atEnd())
@@ -88,8 +91,8 @@ parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
 SBuf
 Http::One::tokenOrQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
-    if (tok.skip('"'))
-        return parseQuotedStringSuffix(tok, http1p0);
+    if (tok.hasNext(CharacterSet::DQUOTE))
+        return ParseQuotedString(tok, http1p0);
 
     if (tok.atEnd())
         throw InsufficientInput();
