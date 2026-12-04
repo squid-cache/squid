@@ -18,7 +18,7 @@
 /// \throws InsufficientInput when input can be a token _prefix_
 /// \returns extracted quoted string (without quotes and with chars unescaped)
 SBuf
-ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
+Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
     if (!tok.skipOne(CharacterSet::DQUOTE))
         return SBuf();
