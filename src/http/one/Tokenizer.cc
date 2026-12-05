@@ -20,6 +20,9 @@
 SBuf
 Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
+    if (tok.atEnd())
+        throw InsufficientInput();
+
     if (!tok.skipOne(CharacterSet::DQUOTE))
         return SBuf();
 
