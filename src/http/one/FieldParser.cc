@@ -88,7 +88,7 @@ Http::One::FieldParser::parseFieldName()
 SBuf
 Http::One::FieldParser::parseFieldValue()
 {
-    static const CharacterSet fvChars = (CharacterSet::VCHAR + CharacterSet::OBSTEXT).rename("field-value");
+    static const auto fvChars = (CharacterSet::VCHAR + CharacterSet::OBSTEXT + CharacterSet::WSP).rename("field-value");
     auto value = tok.prefix("field-value", fvChars);
 
     /**
