@@ -32,36 +32,6 @@ Http::One::Parser::clear()
     mimeHeaderBlock_.clear();
 }
 
-/// characters HTTP permits tolerant parsers to accept as delimiters
-static const CharacterSet &
-RelaxedDelimiterCharacters()
-{
-    // RFC 7230 section 3.5
-    // tolerant parser MAY accept any of SP, HTAB, VT (%x0B), FF (%x0C),
-    // or bare CR as whitespace between request-line fields
-    static const CharacterSet RelaxedDels =
-        (CharacterSet::SP +
-         CharacterSet::HTAB +
-         CharacterSet("VT,FF","\x0B\x0C") +
-         CharacterSet::CR).rename("relaxed-WSP");
-
-    return RelaxedDels;
-}
-
-const CharacterSet &
-Http::One::Parser::WhitespaceCharacters()
-{
-    return Config.onoff.relaxed_header_parser ?
-           RelaxedDelimiterCharacters() : CharacterSet::WSP;
-}
-
-const CharacterSet &
-Http::One::Parser::DelimiterCharacters()
-{
-    return Config.onoff.relaxed_header_parser ?
-           RelaxedDelimiterCharacters() : CharacterSet::SP;
-}
-
 void
 Http::One::Parser::skipLineTerminator(Tokenizer &tok) const
 {
@@ -97,7 +67,7 @@ void
 Http::One::Parser::cleanMimePrefix()
 {
     Tokenizer tok(mimeHeaderBlock_);
-    while (tok.skipOne(RelaxedDelimiterCharacters())) {
+    while (tok.skipOne(Tokenizer::RelaxedDelimiterCharacters())) {
         (void)tok.skipAll(LineCharacters()); // optional line content
         // LF terminator is required.
         // trust headersEnd() to ensure that we have at least one LF
@@ -270,38 +240,3 @@ Http::One::ErrorLevel()
 {
     return Config.onoff.relaxed_header_parser < 0 ? DBG_IMPORTANT : 5;
 }
-
-/// common part of ParseBws() and ParseStrctBws()
-namespace Http::One {
-static void
-ParseBws_(Parser::Tokenizer &tok, const CharacterSet &bwsChars)
-{
-    const auto count = tok.skipAll(bwsChars);
-
-    if (tok.atEnd())
-        throw InsufficientInput(); // even if count is positive
-
-    if (count) {
-        // Generating BWS is a MUST-level violation so warn about it as needed.
-        debugs(33, ErrorLevel(), "found " << count << " BWS octets");
-        // RFC 7230 says we MUST parse BWS, so we fall through even if
-        // Config.onoff.relaxed_header_parser is off.
-    }
-    // else we successfully "parsed" an empty BWS sequence
-
-    // success: no more BWS characters expected
-}
-} // namespace Http::One
-
-void
-Http::One::ParseBws(Parser::Tokenizer &tok)
-{
-    ParseBws_(tok, Parser::WhitespaceCharacters());
-}
-
-void
-Http::One::ParseStrictBws(Parser::Tokenizer &tok)
-{
-    ParseBws_(tok, CharacterSet::WSP);
-}
-

@@ -13,8 +13,7 @@
 #include "debug/Stream.h"
 #include "http/one/ResponseParser.h"
 #include "http/StatusLine.h"
-#include "parser/forward.h"
-#include "parser/Tokenizer.h"
+#include "http/Tokenizer.h"
 
 #include <algorithm>
 
@@ -161,7 +160,7 @@ Http::StatusLine::parse(const String &protoPrefix, const char *start, const char
 
     static SBuf statusBuf;
     statusBuf.assign(start, statusAreaLength);
-    Parser::Tokenizer tok(statusBuf);
+    Tokenizer tok(statusBuf);
     try {
         One::ResponseParser::ParseResponseStatus(tok, status_);
     } catch (const Parser::InsufficientInput &) {

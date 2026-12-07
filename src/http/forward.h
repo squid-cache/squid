@@ -24,6 +24,8 @@ typedef RefCount<Http::Message> MessagePointer;
 class Stream;
 typedef RefCount<Http::Stream> StreamPointer;
 
+using ::Parser::InsufficientInput;
+
 } // namespace Http
 
 // TODO move these into Http namespace

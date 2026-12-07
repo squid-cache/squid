@@ -82,7 +82,7 @@ parseQuotedStringSuffix(Parser::Tokenizer &tok, const bool http1p0)
         throw TexcHere(ToSBuf("invalid bytes for set ", tokenChars.name));
     }
 
-    throw Http::One::InsufficientInput();
+    throw Http::InsufficientInput();
 }
 
 SBuf
