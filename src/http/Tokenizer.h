@@ -43,6 +43,10 @@ public:
     /// See also: DelimiterCharacters().
     static const CharacterSet &RelaxedDelimiterCharacters();
 
+    /// Process RFC 9110 section 5.6.3 RWS ("required" whitespace).
+    /// \returns true when at least 1 WSP character was skipped
+    bool skipRws();
+
     /** Process RFC 9110 section 5.6.3 BWS ("bad" whitespace).
      *
      * Skips and, if needed, warns about any BWS found.

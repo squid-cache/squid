@@ -115,7 +115,7 @@ Http::One::Parser::unfoldMime()
         const auto crLen = tok.skipAll(CharacterSet::CR); // may not be there
         const auto lfLen = tok.skipOne(CharacterSet::LF); // may not be there
 
-        if (lfLen && tok.skipAll(CharacterSet::WSP)) { // obs-fold!
+        if (lfLen && tok.skipRws()) { // obs-fold!
             mimeHeaderBlock_.append(all.substr(0, blobLen));
             mimeHeaderBlock_.append(' '); // replace one obs-fold with one SP
         } else
