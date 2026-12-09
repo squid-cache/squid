@@ -215,7 +215,8 @@ Http::One::Parser::getHostHeaderField()
 
         // TODO: optimize SBuf::trim to take CharacterSet directly
         Tokenizer t(p);
-        t.skipAll(CharacterSet::WSP);
+        t.skipOws();
+        (void)t.skipAllTrailing(CharacterSet::WSP);
         p = t.remaining();
 
         // prevent buffer overrun on char header[];

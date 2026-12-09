@@ -43,6 +43,11 @@ public:
     /// See also: DelimiterCharacters().
     static const CharacterSet &RelaxedDelimiterCharacters();
 
+    /** Process RFC 9110 section 5.6.3 OWS ("optional" whitespace).
+     * \throws InsufficientInput when the end of OWS cannot be confirmed.
+     */
+    void skipOws();
+
     /// Process RFC 9110 section 5.6.3 RWS ("required" whitespace).
     /// \returns true when at least 1 WSP character was skipped
     bool skipRws();

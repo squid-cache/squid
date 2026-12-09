@@ -45,6 +45,15 @@ Http::Tokenizer::DelimiterCharacters()
            RelaxedDelimiterCharacters() : CharacterSet::SP;
 }
 
+void
+Http::Tokenizer::skipOws()
+{
+    (void)skipAll(CharacterSet::WSP);
+
+    if (atEnd())
+        throw InsufficientInput(); // even if WSP was skipped
+}
+
 bool
 Http::Tokenizer::skipRws()
 {
