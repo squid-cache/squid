@@ -169,7 +169,7 @@ Http::One::ResponseParser::parseResponseFirstLine()
     } else if (buf_.length() < IcyMagic.length() && IcyMagic.startsWith(buf_)) {
         debugs(74, 7, Raw("valid ICY prefix", buf_.rawContent(), buf_.length()));
         return 0;
-    } else {
+    } else if (http0p9()) {
         debugs(74, 2, "unknown/missing prefix magic. Interpreting as HTTP/0.9");
         // found something that looks like an HTTP/0.9 response
         // Gateway/Transform it into HTTP/1.1
@@ -187,10 +187,10 @@ Http::One::ResponseParser::parseResponseFirstLine()
         mimeHeaderBlock_ = fakeHttpMimeBlock;
         parsingStage_ = HTTP_PARSE_DONE;
         return 1; // no more parsing
+    } else {
+        debugs(74, 2, "unknown/missing prefix magic");
     }
 
-    // unreachable
-    assert(false);
     return -1;
 }
 

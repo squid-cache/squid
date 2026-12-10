@@ -65,6 +65,12 @@ public:
      */
     bool needsMoreData() const {return parsingStage_!=HTTP_PARSE_DONE;}
 
+    /// whether to allow HTTP/0.9 fallback when parsing
+    void http0p9(bool ok) { allowHttp0p9 = ok; }
+
+    /// \copydoc void http0p9(bool)
+    bool http0p9() const { return allowHttp0p9; }
+
     /// size in bytes of the first line including CRLF terminator
     virtual size_type firstLineSize() const = 0;
 
@@ -160,6 +166,9 @@ protected:
 private:
     void cleanMimePrefix();
     void unfoldMime();
+
+    /// Squid supports HTTP/0.9
+    bool allowHttp0p9 = true;
 };
 
 /// skips and, if needed, warns about RFC 7230 BWS ("bad" whitespace)
