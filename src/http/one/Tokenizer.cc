@@ -20,11 +20,12 @@
 SBuf
 Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
-    if (tok.atEnd())
+    // a quoted-string has at least 2*DQUOTE
+    if (tok.buf().length() < 2)
         throw InsufficientInput();
 
     if (!tok.skipOne(CharacterSet::DQUOTE))
-        return SBuf();
+        throw TextException("invalid input while expecting an HTTP quoted-string", Here());
 
     /*
      * RFC 1945 - defines qdtext:
@@ -94,11 +95,11 @@ Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 SBuf
 Http::One::tokenOrQuotedString(Parser::Tokenizer &tok, const bool http1p0)
 {
-    if (tok.hasNext(CharacterSet::DQUOTE))
-        return ParseQuotedString(tok, http1p0);
-
     if (tok.atEnd())
         throw InsufficientInput();
+
+    if (CharacterSet::DQUOTE[tok.buf()[0]])
+        return ParseQuotedString(tok, http1p0);
 
     SBuf parsedToken;
     if (!tok.prefix(parsedToken, CharacterSet::TCHAR))

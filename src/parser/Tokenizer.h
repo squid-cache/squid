@@ -46,9 +46,6 @@ public:
     /// reinitialize processing for a new buffer
     void reset(const SBuf &newBuf) { undoParse(newBuf, 0); }
 
-    /// whether the next character is one of the given set
-    bool hasNext(const CharacterSet &check) const { return !atEnd() && check[buf()[0]]; }
-
     /** Basic strtok(3):
      *  Skips all leading delimiters (if any),
      *  extracts all characters up to the next delimiter (a token), and
