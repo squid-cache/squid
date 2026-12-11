@@ -100,7 +100,14 @@ Fs::Ufs::UFSStrategy::create(SwapDir * const SD, StoreEntry * const e,
 
     /* Shouldn't we handle a 'bitmap full' error here? */
 
-    StoreIOState::Pointer sio = createState (SD, e, aCallback, callback_data);
+    // Some DiskFiles report a create() failure before create() returns
+    // (BlockingFile, used by ufs, opens synchronously). We report that failure
+    // by returning nil, and our caller cleans up. If the close callback were
+    // already attached, it would run first, before the caller has stored the
+    // returned sio: storeSwapOutFileClosed() then fails its "mem->swapout.sio
+    // == self" assertion. So the callback is attached only after the file has
+    // been created (or its creation has been queued).
+    StoreIOState::Pointer sio = createState (SD, e, nullptr, callback_data);
 
     sio->mode |= O_WRONLY | O_CREAT | O_TRUNC;
 
@@ -129,6 +136,8 @@ Fs::Ufs::UFSStrategy::create(SwapDir * const SD, StoreEntry * const e,
         ((UFSSwapDir *)SD)->mapBitReset (filn);
         return nullptr;
     }
+
+    sio->callback = aCallback;
 
     /* now insert into the replacement policy */
     ((UFSSwapDir *)SD)->replacementAdd(e);
