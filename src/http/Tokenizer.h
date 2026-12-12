@@ -52,12 +52,6 @@ public:
      *
      * Skips and, if needed, warns about any BWS found.
      *
-     * \sa WhitespaceCharacters() for the definition of BWS characters.
-     *
-     * An alternative definition of BWS can be given if required. For example;
-     * CharacterSet::WSP if the next element may start with CR or any other character
-     * from RelaxedDelimiterCharacters().
-     *
      * \throws InsufficientInput when the end of BWS cannot be confirmed.
      */
     void skipBws(const char *description, const CharacterSet &bwsChars = WhitespaceCharacters());
