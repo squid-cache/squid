@@ -19,8 +19,6 @@ namespace Http
  *
  * This class extends the generic tokenizer to process
  * the HTTP version-agnostic lexicon defined in RFC 9110.
- *
- * \see ::Parser::Tokenizer for protocol-agnostic API details
  */
 class Tokenizer : public ::Parser::Tokenizer
 {
