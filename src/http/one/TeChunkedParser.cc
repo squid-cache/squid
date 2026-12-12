@@ -126,7 +126,7 @@ Http::One::TeChunkedParser::parseChunkMetadataSuffix(Tokenizer &tok)
     // bad or insufficient input, like in the code below. TODO: Expand up.
     try {
         // Bug 4492: IBM_HTTP_Server sends SP after chunk-size.
-        // use WSP here because tolerance may consume CR required further below.
+        // use WSP here because relaxed mode parse may consume CR required further below.
         tok.skipBws("after chunk-size", CharacterSet::WSP);
 
         parseChunkExtensions(tok); // a possibly empty chunk-ext list
