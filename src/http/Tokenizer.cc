@@ -46,21 +46,6 @@ Http::Tokenizer::DelimiterCharacters()
 }
 
 void
-Http::Tokenizer::skipOws()
-{
-    (void)skipAll(CharacterSet::WSP);
-
-    if (atEnd())
-        throw InsufficientInput(); // even if WSP was skipped
-}
-
-bool
-Http::Tokenizer::skipRws()
-{
-    return (skipAll(CharacterSet::WSP) != 0);
-}
-
-void
 Http::Tokenizer::skipBws(const CharacterSet &bwsChars)
 {
     const auto count = skipAll(bwsChars);
