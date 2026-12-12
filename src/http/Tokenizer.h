@@ -28,7 +28,7 @@ public:
     Tokenizer(SBuf &s) : ::Parser::Tokenizer(s) {}
 
     /// Whitespace between regular protocol elements.
-    /// Seen in RFCs as OWS, RWS, BWS, SP/HTAB but may be "relaxed" by us.
+    /// Seen in RFCs as BWS, SP or HTAB but may be "relaxed" by us.
     /// See also: DelimiterCharacters().
     static const CharacterSet &WhitespaceCharacters();
 
@@ -62,7 +62,7 @@ public:
      *
      * \throws InsufficientInput when the end of BWS cannot be confirmed.
      */
-    void skipBws(const CharacterSet &bwsChars = WhitespaceCharacters());
+    void skipBws(const char *description, const CharacterSet &bwsChars = WhitespaceCharacters());
 
 };
 

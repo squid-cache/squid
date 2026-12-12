@@ -46,18 +46,25 @@ Http::Tokenizer::DelimiterCharacters()
 }
 
 void
-Http::Tokenizer::skipBws(const CharacterSet &bwsChars)
+Http::Tokenizer::skipBws(const char *description, const CharacterSet &bwsChars)
 {
+    /*
+     * RFC 9110 section 5.6.3 :
+     *  A recipient MUST parse for such bad whitespace and
+     *  remove it before interpreting the protocol element.
+     *
+     *  Any content known to be defined as BWS MAY be removed
+     *  before interpreting it or forwarding the message
+     *  downstream.
+     */
     const auto count = skipAll(bwsChars);
 
     if (atEnd())
         throw InsufficientInput(); // even if count is positive
 
     if (count) {
-        // Generating BWS is a MUST-level violation so warn about it as needed.
-        debugs(33, ErrorLevel(), "found " << count << " BWS octets");
-        // RFC 7230 says we MUST parse BWS, so we fall through even if
-        // Config.onoff.relaxed_header_parser is off.
+        // Generating BWS is a MUST-level violation for the sender, so warn about it as needed.
+        debugs(33, ErrorLevel(), description << ", found " << count << " BWS octets");
     }
     // else we successfully "parsed" an empty BWS sequence
 
