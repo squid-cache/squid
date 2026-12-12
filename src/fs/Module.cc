@@ -35,18 +35,22 @@ void Fs::Init()
 
 #if HAVE_FS_UFS
     UfsInstance = new Fs::Ufs::StoreFSufs<Fs::Ufs::UFSSwapDir>("Blocking", "ufs");
+    (void) UfsInstance;
 #endif
 
 #if HAVE_FS_AUFS
     AufsInstance = new Fs::Ufs::StoreFSufs<Fs::Ufs::UFSSwapDir>("DiskThreads", "aufs");;
+    (void) AufsInstance;
 #endif
 
 #if HAVE_FS_DISKD
     DiskdInstance = new Fs::Ufs::StoreFSufs<Fs::Ufs::UFSSwapDir>("DiskDaemon", "diskd");;
+    (void) DiskdInstance;
 #endif
 
 #if HAVE_FS_ROCK
     RockInstance = new Rock::StoreFileSystem();
+    (void) RockInstance;
 #endif
 
 }
