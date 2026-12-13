@@ -37,7 +37,7 @@ Auth::SchemesConfig::expand()
     do {
         if (quoted)
             t.skipAll(CharacterSet::SP);
-        if (t.prefix(scheme, CharacterSet::ALPHA)) {
+        if (t.prefix(scheme, CharacterSet::TCHAR)) {
             addUnique(scheme, expanded);
             if (quoted)
                 t.skipAll(CharacterSet::SP);
