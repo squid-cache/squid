@@ -277,7 +277,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
 
         // RFC 5280 section 4.2.1.6 signals IPv4/IPv6 address family using data length
 
-        if (ASN1_STRING_length(san.d.iPAddress) == 4) {
+        if (san.d.iPAddress->length == 4) {
             struct in_addr addr;
             static_assert(sizeof(addr.s_addr) == 4);
             memcpy(&addr.s_addr, san.d.iPAddress->data, sizeof(addr.s_addr));
@@ -285,7 +285,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
             return AnyP::Host::ParseIp(ip);
         }
 
-        if (ASN1_STRING_length(san.d.iPAddress) == 16) {
+        if (san.d.iPAddress->length == 16) {
             struct in6_addr addr;
             static_assert(sizeof(addr.s6_addr) == 16);
             memcpy(&addr.s6_addr, san.d.iPAddress->data, sizeof(addr.s6_addr));
@@ -293,7 +293,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
             return AnyP::Host::ParseIp(ip);
         }
 
-        debugs(83, 3, "unexpected length of an IP address SAN: " << ASN1_STRING_length(san.d.iPAddress));
+        debugs(83, 3, "unexpected length of an IP address SAN: " << san.d.iPAddress->length);
         return std::nullopt;
     }
 
