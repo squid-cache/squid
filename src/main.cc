@@ -586,7 +586,7 @@ mainHandleCommandLineOption(const int optId, const char *optValue)
             if (service_name.length() > 32)
                 fatalf("Service name (-n option) must be limited to 32 characters but got %u", service_name.length());
             opt_signal_service = true;
-            (void) opt_signal_service; // only read if WIN32_SERVICE
+            (void)opt_signal_service; // XXX: only read if WIN32_SERVICE
         } else {
             fatal("A service name is required for the -n option");
         }
