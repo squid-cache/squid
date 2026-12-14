@@ -143,7 +143,6 @@ TestHttpTokenizer::testQuotedString()
         testValues.emplace_back(check4);
     }
 
-    int count = 0;
     for (const auto &i : testValues) {
 
         // HTTP/1.0 quoted-string parse
