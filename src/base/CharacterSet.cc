@@ -139,7 +139,7 @@ const CharacterSet
 CharacterSet::ALPHA("ALPHA", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"),
              CharacterSet::BIT("BIT","01"),
              CharacterSet::CR("CR","\r"),
-CharacterSet::CHAR("CHAR", 0x01, 0x7f),
+             CharacterSet::CHAR("CHAR", 0x01, 0x7f),
 CharacterSet::CTL("CTL", {{0x01,0x1f},{0x7f,0x7f}}),
 CharacterSet::DIGIT("DIGIT","0123456789"),
 CharacterSet::DQUOTE("DQUOTE","\""),
