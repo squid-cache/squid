@@ -28,6 +28,22 @@
 #if USE_OPENSSL
 static Ipc::MemMap *SessionCache = nullptr;
 static const char *SessionCacheName = "tls_session_cache";
+#elif HAVE_LIBGNUTLS
+static void
+SetGnuTLSErrno(int result, int savedErrno)
+{
+    switch (result) {
+    case GNUTLS_E_AGAIN:
+        errno = EAGAIN;
+        break;
+    case GNUTLS_E_INTERRUPTED:
+        errno = EINTR;
+        break;
+    default:
+        errno = savedErrno;
+        break;
+    }
+}
 #endif
 
 #if USE_OPENSSL || HAVE_LIBGNUTLS
@@ -54,7 +70,7 @@ tls_read_method(int fd, char *buf, int len)
 
     if (i < 0) {
         debugs(83, 3, "gnutls_record_recv(FD " << fd << ") error(" << i << "): " << Security::ErrorString(i) << ReportSysError(savedErrno));
-        errno = savedErrno;
+        SetGnuTLSErrno(i, savedErrno);
     }
 #endif
 
@@ -107,7 +123,7 @@ tls_write_method(int fd, const char *buf, int len)
 
     if (i < 0) {
         debugs(83, 3, "gnutls_record_send(FD " << fd << ") error(" << i << "): " << Security::ErrorString(i) << ReportSysError(savedErrno));
-        errno = savedErrno;
+        SetGnuTLSErrno(i, savedErrno);
     }
 #endif
 
