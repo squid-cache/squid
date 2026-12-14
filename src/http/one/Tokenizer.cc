@@ -24,32 +24,28 @@ Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
     if (tok.buf().length() < 2)
         throw InsufficientInput();
 
+    SBuf checkpoint = tok.buf();
+
     if (!tok.skipOne(CharacterSet::DQUOTE))
         throw TextException("invalid input while expecting an HTTP quoted-string", Here());
 
     /*
-     * RFC 1945 - defines qdtext:
-     *   inclusive of LWS (which includes CR and LF)
+     * Latest 'qdtext' characterset is defined in CharacterSet::QDTEXT
+     *
+     * RFC 1945 defines a slightly different set of valid characters:
+     *
+     *  qdtext         = <any CHAR except <"> and CTLs,
+     *                   but including LWS>
+     *
+     *   inclusive of LWS (which contains CR, LF, SP, HTAB)
      *   exclusive of 0x80-0xFF
      *   includes 0x5C ('\') as just a regular character
      */
-    static const CharacterSet qdtext1p0 = CharacterSet("qdtext (HTTP/1.0)", 0x23, 0x7E) +
-                                          CharacterSet("", "!") +
-                                          CharacterSet::CR + CharacterSet::LF + CharacterSet::HTAB + CharacterSet::SP;
-    /*
-     * RFC 9110 - defines qdtext:
-     *   inclusive of HTAB and SP
-     *   inclusive of 0x80-0xFF
-     *   includes 0x5C ('\') and 0x22 (DQUOTE) only when part of quoted-pair
-     */
-    static const CharacterSet qdtext1p1 = CharacterSet("qdtext (HTTP/1.1 and later)", 0x23, 0x5B) +
-                                          CharacterSet("", "!") +
-                                          CharacterSet("", 0x5D, 0x7E) +
-                                          CharacterSet::HTAB + CharacterSet::SP +
-                                          CharacterSet::OBSTEXT;
+    static const CharacterSet lwsChars = (CharacterSet::WSP + CharacterSet::CR + CharacterSet::LF).rename("LWS (HTTP/1.0)");
+    static const CharacterSet qdtext1p0 = (CharacterSet::CHAR - CharacterSet::DQUOTE - CharacterSet::CTL + lwsChars).rename("qdtext (HTTP/1.0)");
 
     // best we can do is a conditional reference since http1p0 value may change per-client
-    const CharacterSet &tokenChars = (http1p0 ? qdtext1p0 : qdtext1p1);
+    const CharacterSet &tokenChars = (http1p0 ? qdtext1p0 : CharacterSet::QDTEXT);
 
     SBuf parsedToken;
 
@@ -73,8 +69,10 @@ Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
              */
             static const CharacterSet qPairChars = CharacterSet::HTAB + CharacterSet::SP + CharacterSet::VCHAR + CharacterSet::OBSTEXT;
             SBuf escaped;
-            if (!tok.prefix(escaped, qPairChars, 1))
+            if (!tok.prefix(escaped, qPairChars, 1)) {
+                tok.reset(checkpoint);
                 throw TexcHere("invalid escaped character in quoted-pair");
+            }
 
             parsedToken.append(escaped);
             continue;
@@ -86,9 +84,11 @@ Http::One::ParseQuotedString(Parser::Tokenizer &tok, const bool http1p0)
         if (tok.atEnd())
             break;
 
+        tok.reset(checkpoint);
         throw TexcHere(ToSBuf("invalid bytes for set ", tokenChars.name));
     }
 
+    tok.reset(checkpoint);
     throw Http::One::InsufficientInput();
 }
 
@@ -101,12 +101,15 @@ Http::One::tokenOrQuotedString(Parser::Tokenizer &tok, const bool http1p0)
     if (CharacterSet::DQUOTE[tok.buf()[0]])
         return ParseQuotedString(tok, http1p0);
 
+    SBuf checkpoint = tok.buf();
     SBuf parsedToken;
     if (!tok.prefix(parsedToken, CharacterSet::TCHAR))
         throw TexcHere("invalid input while expecting an HTTP token");
 
-    if (tok.atEnd())
+    if (tok.atEnd()) {
+        tok.reset(checkpoint);
         throw InsufficientInput();
+    }
 
     // got the complete token
     return parsedToken;
