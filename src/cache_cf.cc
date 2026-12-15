@@ -620,6 +620,7 @@ Configuration::Parse()
     defaults_if_none();
 
     defaults_postscriptum();
+
     ConfigParser::SetCfgLine(nullptr); // release the last directive's tokens
 
     if (unrecognizedDirectives)
