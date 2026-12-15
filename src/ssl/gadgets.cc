@@ -301,13 +301,12 @@ static void
 printX509Signature(const Security::CertPointer &cert, std::string &out)
 {
     if (const auto sig = Ssl::X509_get_signature(cert)) {
-        if (const auto s = ASN1_STRING_get0_data(sig)) {
-            const auto len = ASN1_STRING_length(sig);
-            for (int i = 0; i < len; ++i) {
-                char hex[3];
-                snprintf(hex, sizeof(hex), "%02x", s[i]);
-                out.append(hex);
-            }
+        const auto s = ASN1_STRING_get0_data(sig);
+        const auto len = ASN1_STRING_length(sig);
+        for (int i = 0; i < len; ++i) {
+            char hex[3];
+            snprintf(hex, sizeof(hex), "%02x", s[i]);
+            out.append(hex);
         }
     }
 }
