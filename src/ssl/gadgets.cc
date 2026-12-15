@@ -495,7 +495,7 @@ mimicExtensions(Security::CertPointer & cert, Security::CertPointer const &mimic
                                                 &ext_der,
                                                 (const ASN1_ITEM *)ASN1_ITEM_ptr(method->it));
                     Ssl::ASN1_OCTET_STRING_Pointer extOct(ASN1_OCTET_STRING_new());
-                    if (ASN1_STRING_set(extOct.get(), ext_der, ext_len) != 1)
+                    if (ASN1_STRING_set(extOct.get(), ext_der, ext_len) == 1)
                         X509_EXTENSION_set_data(ext, extOct.get());
                     ASN1_BIT_STRING_free(keyusage);
                 }
