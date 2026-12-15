@@ -29,6 +29,7 @@
 static Ipc::MemMap *SessionCache = nullptr;
 static const char *SessionCacheName = "tls_session_cache";
 #elif HAVE_LIBGNUTLS
+// Bug 5490: GnuTLS does not set EAGAIN/EINTR consistently.
 static void
 SetGnuTLSErrno(int result, int savedErrno)
 {
