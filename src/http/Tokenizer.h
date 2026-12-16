@@ -23,7 +23,7 @@ namespace Http
 class Tokenizer : public ::Parser::Tokenizer
 {
 public:
-    Tokenizer(SBuf &s) : ::Parser::Tokenizer(s) {}
+    Tokenizer(const SBuf &s) : ::Parser::Tokenizer(s) {}
 
     /// Whitespace between regular protocol elements.
     /// Seen in RFCs as BWS, SP or HTAB but may be "relaxed" by us.
