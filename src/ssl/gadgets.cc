@@ -524,16 +524,17 @@ mimicExtensions(Security::CertPointer & cert, Security::CertPointer const &mimic
 
                 const int p = X509_get_ext_by_NID(cert.get(), NID_key_usage, -1);
                 if ((ext = X509_get_ext(cert.get(), p)) != nullptr) {
-                    ASN1_BIT_STRING *keyusage = (ASN1_BIT_STRING *)X509V3_EXT_d2i(ext);
-                    ASN1_BIT_STRING_set_bit(keyusage, KeyEncipherment, 1);
-                    // XXX: The above two calls may fail, making extensionToAsn() call below unsafe.
+                    const Ssl::ASN1_BIT_STRING_Pointer keyusage(static_cast<ASN1_BIT_STRING*>(X509V3_EXT_d2i(ext)));
+                    if (!keyusage)
+                        continue;
+
+                    if (ASN1_BIT_STRING_set_bit(keyusage.get(), KeyEncipherment, 1) != 1)
+                        continue;
 
                     if (const auto method = X509V3_EXT_get(ext)) {
                         if (const auto extOct = extensionToAsn(*keyusage, *method))
                             X509_EXTENSION_set_data(ext, extOct.get()); // may fail
                     }
-
-                    ASN1_BIT_STRING_free(keyusage);
                 }
             }
         }
