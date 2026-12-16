@@ -156,14 +156,6 @@ public:
         char *agentInfo;
     } Snmp;
 #endif
-#if USE_WCCP
-
-    struct {
-        Ip::Address router;
-        Ip::Address address;
-        int version;
-    } Wccp;
-#endif
 #if USE_WCCPv2
 
     struct {
