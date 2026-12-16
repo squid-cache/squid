@@ -532,7 +532,7 @@ mimicExtensions(Security::CertPointer & cert, Security::CertPointer const &mimic
 
                     if (const auto method = X509V3_EXT_get(ext)) {
                         if (const auto extOct = extensionToAsn(*keyusage, *method))
-                            X509_EXTENSION_set_data(ext, extOct.get()); // may fail
+                            (void)X509_EXTENSION_set_data(ext, extOct.get());
                     }
                 }
             }
