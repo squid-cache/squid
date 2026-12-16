@@ -142,6 +142,7 @@ HttpReply::make304() const
     /* rv->content_range */
     /* rv->keep_alive */
     rv->sline.set(Http::ProtocolVersion(), Http::scNotModified, nullptr);
+    rv->http_ver = rv->sline.version; // Bug 5569 workaround. TODO remove http_ver and use HttpReply::sline instead
 
     for (t = 0; ImsEntries[t] != Http::HdrType::OTHER; ++t) {
         if ((e = header.findEntry(ImsEntries[t])))
