@@ -374,20 +374,19 @@ extensionToAsn(SpecificAsnType &extension, const X509V3_EXT_METHOD &method)
     // if (ASN1_ITEM_ptr(method.it) != expected) return nullptr;
 
     const auto &extensionValue = To_ASN1_VALUE<SpecificAsnType>(extension);
-    unsigned char *derBuf = nullptr; // allocated by ASN1_item_i2d() below
-    const auto derLen = ASN1_item_i2d(&extensionValue, &derBuf, ASN1_ITEM_ptr(method.it));
+    // XXX: Encapsulate this ASN1_item_i2d()+Ssl::UniqueUnsignedChars() pattern
+    // to fix other ASN1_item_i2d() callers that forgot to call OPENSSL_free().
+    unsigned char *derBufRaw = nullptr; // allocated by ASN1_item_i2d() below
+    const auto derLen = ASN1_item_i2d(&extensionValue, &derBufRaw, ASN1_ITEM_ptr(method.it));
+    const Ssl::UniqueUnsignedChars derBuf(derBufRaw);
+
     if (derBuf && derLen > 0) {
-        Ssl::ASN1_OCTET_STRING_Pointer extOct(ASN1_OCTET_STRING_new());
-        if (extOct) {
-            if (ASN1_STRING_set(extOct.get(), derBuf, derLen) == 1) {
-                OPENSSL_free(derBuf);
+        if (auto extOct = Ssl::ASN1_OCTET_STRING_Pointer(ASN1_OCTET_STRING_new())) {
+            if (ASN1_STRING_set(extOct.get(), derBuf.get(), derLen) == 1)
                 return extOct;
-            }
         }
     }
-    // XXX: Encapsulate this repeated ASN1_item_i2d()+OPENSSL_free() pattern to
-    // fix other ASN1_item_i2d() callers that forgot to call OPENSSL_free().
-    OPENSSL_free(derBuf);
+
     return nullptr;
 }
 

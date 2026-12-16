@@ -85,6 +85,9 @@ typedef std::unique_ptr<X509_STORE_CTX, HardFun<void, X509_STORE_CTX *, &X509_ST
 inline void OPENSSL_free_for_c_strings(char * const string) { OPENSSL_free(string); }
 using UniqueCString = std::unique_ptr<char, HardFun<void, char *, &OPENSSL_free_for_c_strings> >;
 
+inline void OPENSSL_free_for_unsigned_chars(unsigned char * const buffer) { OPENSSL_free(buffer); }
+using UniqueUnsignedChars = std::unique_ptr<unsigned char, HardFun<void, unsigned char *, &OPENSSL_free_for_unsigned_chars> >;
+
 /// Clear any errors accumulated by OpenSSL in its global storage.
 void ForgetErrors();
 
