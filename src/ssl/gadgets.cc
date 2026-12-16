@@ -349,6 +349,48 @@ Ssl::OnDiskCertificateDbKey(const Ssl::CertificateProperties &properties)
     return certKey;
 }
 
+/// This helper safely obtains ASN1_VALUE pointers to compatible OpenSSL ASN.1
+/// structures like AUTHORITY_KEYID and ASN1_BIT_STRING while rejecting types
+/// that are not known to be ASN1_VALUEs (e.g., X509_EXTENSION).
+/// The deleted declaration is specialized below for known compatible structures.
+template <typename T> ASN1_VALUE &To_ASN1_VALUE(T &v) = delete;
+template <> ASN1_VALUE &To_ASN1_VALUE<AUTHORITY_KEYID>(AUTHORITY_KEYID &v) { return reinterpret_cast<ASN1_VALUE&>(v); }
+template <> ASN1_VALUE &To_ASN1_VALUE<ASN1_BIT_STRING>(ASN1_BIT_STRING &v) { return reinterpret_cast<ASN1_VALUE&>(v); }
+
+// TODO: Make `extension` constant after requiring OpenSSL v3+.
+/// Converts a given certificate extension field value (that uses a given
+/// extension method) into an ASN.1 string.
+/// \returns nil on conversion failures
+template <typename SpecificAsnType>
+static Ssl::ASN1_OCTET_STRING_Pointer
+extensionToAsn(SpecificAsnType &extension, const X509V3_EXT_METHOD &method)
+{
+    // we only support extension methods that have this item type field
+    if (!method.it)
+        return nullptr;
+
+    // TODO: Reject methods that do not match SpecificAsnType expectations:
+    // const auto expected = ExtensionAsnItemType<SpecificAsnType>();
+    // if (ASN1_ITEM_ptr(method.it) != expected) return nullptr;
+
+    const auto &extensionValue = To_ASN1_VALUE<SpecificAsnType>(extension);
+    unsigned char *derBuf = nullptr; // allocated by ASN1_item_i2d() below
+    const auto derLen = ASN1_item_i2d(&extensionValue, &derBuf, ASN1_ITEM_ptr(method.it));
+    if (derBuf && derLen > 0) {
+        Ssl::ASN1_OCTET_STRING_Pointer extOct(ASN1_OCTET_STRING_new());
+        if (extOct) {
+            if (ASN1_STRING_set(extOct.get(), derBuf, derLen) == 1) {
+                OPENSSL_free(derBuf);
+                return extOct;
+            }
+        }
+    }
+    // XXX: Encapsulate this repeated ASN1_item_i2d()+OPENSSL_free() pattern to
+    // fix other ASN1_item_i2d() callers that forgot to call OPENSSL_free().
+    OPENSSL_free(derBuf);
+    return nullptr;
+}
+
 /// Check if mimicCert certificate has the Authority Key Identifier extension
 /// and if yes add the extension to cert certificate with the same fields if
 /// possible. If the issuerCert certificate  does not have the Subject Key
@@ -415,10 +457,8 @@ mimicAuthorityKeyId(Security::CertPointer &cert, Security::CertPointer const &mi
     if (!method)
         return false;
 
-    unsigned char *ext_der = nullptr;
-    int ext_len = ASN1_item_i2d((ASN1_VALUE *)theAuthKeyId.get(), &ext_der, ASN1_ITEM_ptr(method->it));
-    Ssl::ASN1_OCTET_STRING_Pointer extOct(ASN1_OCTET_STRING_new());
-    if (ASN1_STRING_set(extOct.get(), ext_der, ext_len) != 1)
+    const auto extOct = extensionToAsn(*theAuthKeyId, *method);
+    if (!extOct)
         return false;
 
     Ssl::X509_EXTENSION_Pointer extAuthKeyId(X509_EXTENSION_create_by_NID(nullptr, NID_authority_key_identifier, 0, extOct.get()));
@@ -486,18 +526,13 @@ mimicExtensions(Security::CertPointer & cert, Security::CertPointer const &mimic
                 if ((ext = X509_get_ext(cert.get(), p)) != nullptr) {
                     ASN1_BIT_STRING *keyusage = (ASN1_BIT_STRING *)X509V3_EXT_d2i(ext);
                     ASN1_BIT_STRING_set_bit(keyusage, KeyEncipherment, 1);
+                    // XXX: The above two calls may fail, making extensionToAsn() call below unsafe.
 
-                    //Build the ASN1_OCTET_STRING
-                    const X509V3_EXT_METHOD *method = X509V3_EXT_get(ext);
-                    assert(method && method->it);
-                    unsigned char *ext_der = nullptr;
-                    int ext_len = ASN1_item_i2d((ASN1_VALUE *)keyusage,
-                                                &ext_der,
-                                                (const ASN1_ITEM *)ASN1_ITEM_ptr(method->it));
-                    Ssl::ASN1_OCTET_STRING_Pointer extOct(ASN1_OCTET_STRING_new());
-                    if (ASN1_STRING_set(extOct.get(), ext_der, ext_len) == 1)
-                        X509_EXTENSION_set_data(ext, extOct.get());
-                    OPENSSL_free(ext_der);
+                    if (const auto method = X509V3_EXT_get(ext)) {
+                        if (const auto extOct = extensionToAsn(*keyusage, *method))
+                            X509_EXTENSION_set_data(ext, extOct.get()); // may fail
+                    }
+
                     ASN1_BIT_STRING_free(keyusage);
                 }
             }
