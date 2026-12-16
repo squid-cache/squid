@@ -1157,6 +1157,7 @@ template<class FieldHeader>
 static size_t
 CheckFieldDataLength(const FieldHeader *header, const size_t dataLength, const void *areaStart, const size_t areaSize, const char *error)
 {
+    static_assert(sizeof(FieldHeader) == 4, "expected a WCCPv2 TLV header, not the entire field");
     assert(header);
     const auto dataStart = reinterpret_cast<const char*>(header) + sizeof(*header);
     CheckSectionLength(dataStart, dataLength, areaStart, areaSize, error);
@@ -1210,8 +1211,6 @@ wccp2HandleUdp(int sock, void *)
 
     struct wccp2_capability_info_header_t *router_capability_header = nullptr;
     char *router_capability_data_start = nullptr;
-
-    struct wccp2_capability_element_t *router_capability_element;
 
     struct sockaddr_in from;
 
@@ -1382,20 +1381,33 @@ wccp2HandleUdp(int sock, void *)
             for (auto router_capability_data_current = router_capability_data_start;
                     router_capability_data_current < router_capability_data_end;) {
 
-                SetField(router_capability_element, router_capability_data_current,
+                if (reinterpret_cast<uintptr_t>(router_capability_data_current) % alignof(wccp2_item_header_t))
+                    throw TextException("misaligned WCCPv2 capability header", Here());
+
+                const wccp2_item_header_t *header;
+                SetField(header, router_capability_data_current,
                          router_capability_data_start, router_capability_data_length,
                          "capability element header truncated");
-                const auto elementSize = CheckFieldDataLength(
-                                             router_capability_element, ntohs(router_capability_element->capability_length),
-                                             router_capability_data_start, router_capability_data_length,
-                                             "capability element truncated");
+                const size_t valueSize = ntohs(header->length);
+                const auto elementSize = CheckFieldDataLength(header, valueSize,
+                                         router_capability_data_start, router_capability_data_length,
+                                         "capability element truncated");
 
-                switch (ntohs(router_capability_element->capability_type)) {
+                // Only the three method capabilities have a known 32-bit value.
+                const auto methodMask = [&]() {
+                    uint32_t mask;
+                    if (valueSize != sizeof(mask))
+                        throw TextException("invalid WCCPv2 method capability length", Here());
+                    memcpy(&mask, router_capability_data_current + sizeof(*header), sizeof(mask));
+                    return ntohl(mask);
+                };
+
+                switch (ntohs(header->type)) {
 
                 case WCCP2_CAPABILITY_FORWARDING_METHOD:
 
-                    if (!(ntohl(router_capability_element->capability_value) & Config.Wccp2.forwarding_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different forwarding method " << ntohl(router_capability_element->capability_value) << ", expected " << Config.Wccp2.forwarding_method);
+                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.forwarding_method)) {
+                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different forwarding method " << mask << ", expected " << Config.Wccp2.forwarding_method);
                         wccp2ConnectionClose();
                         return;
                     }
@@ -1404,8 +1416,8 @@ wccp2HandleUdp(int sock, void *)
 
                 case WCCP2_CAPABILITY_ASSIGNMENT_METHOD:
 
-                    if (!(ntohl(router_capability_element->capability_value) & Config.Wccp2.assignment_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different assignment method " << ntohl(router_capability_element->capability_value) << ", expected "<< Config.Wccp2.assignment_method);
+                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.assignment_method)) {
+                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different assignment method " << mask << ", expected " << Config.Wccp2.assignment_method);
                         wccp2ConnectionClose();
                         return;
                     }
@@ -1414,8 +1426,8 @@ wccp2HandleUdp(int sock, void *)
 
                 case WCCP2_CAPABILITY_RETURN_METHOD:
 
-                    if (!(ntohl(router_capability_element->capability_value) & Config.Wccp2.return_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different return method " << ntohl(router_capability_element->capability_value) << ", expected " << Config.Wccp2.return_method);
+                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.return_method)) {
+                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different return method " << mask << ", expected " << Config.Wccp2.return_method);
                         wccp2ConnectionClose();
                         return;
                     }
@@ -1427,7 +1439,7 @@ wccp2HandleUdp(int sock, void *)
                     break; // ignore silently for now
 
                 default:
-                    debugs(80, DBG_IMPORTANT, "ERROR: Unknown capability type in WCCPv2 Packet (" << ntohs(router_capability_element->capability_type) << ").");
+                    debugs(80, DBG_IMPORTANT, "ERROR: Unknown capability type in WCCPv2 Packet (" << ntohs(header->type) << ").");
                 }
 
                 router_capability_data_current += elementSize;
