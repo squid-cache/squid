@@ -27,9 +27,6 @@ namespace Http
 class StatusLine
 {
 public:
-    /// reset this status-line back to empty state
-    void init();
-
     /// reset this status-line back to Internal Server Error state
     void clean();
 
@@ -62,7 +59,7 @@ public:
 public:
     /* public, read only */
 
-    AnyP::ProtocolVersion version;     ///< breakdown of protocol version label: (HTTP/ICY) and (0.9/1.0/1.1)
+    AnyP::ProtocolVersion version = Http::ProtocolVersion(); ///< breakdown of protocol version label: (HTTP/ICY) and (0.9/1.0/1.1)
 
 private:
     /// status code. ie 100 ... 200 ... 404 ... 599

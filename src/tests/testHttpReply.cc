@@ -226,7 +226,8 @@ void
 TestHttpReply::testMake304IsPersistent()
 {
     HttpReply cached;
-    cached.sline.set(Http::ProtocolVersion(), Http::scOkay);
+    // differs from the 304 version, so copying it would fail the checks below
+    cached.sline.set(Http::ProtocolVersion(1,0), Http::scOkay);
 
     const auto notModified = cached.make304();
     CPPUNIT_ASSERT_EQUAL(Http::ProtocolVersion(), notModified->http_ver);

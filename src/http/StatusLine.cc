@@ -19,12 +19,6 @@
 #include <algorithm>
 
 void
-Http::StatusLine::init()
-{
-    set(Http::ProtocolVersion(), Http::scNone, nullptr);
-}
-
-void
 Http::StatusLine::clean()
 {
     set(Http::ProtocolVersion(), Http::scInternalServerError, nullptr);
