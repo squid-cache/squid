@@ -22,6 +22,7 @@
 #include "ip/Address.h"
 #include "md5.h"
 #include "Parsing.h"
+#include "sbuf/Stream.h"
 #include "SquidConfig.h"
 #include "Store.h"
 #include "tools.h"
@@ -1394,20 +1395,24 @@ wccp2HandleUdp(int sock, void *)
                                          "capability element truncated");
 
                 // Only the three method capabilities have a known 32-bit value.
-                const auto methodMask = [&]() {
+                const auto routerSupports = [&](const char *description, const uint32_t expected) {
                     uint32_t mask;
                     if (valueSize != sizeof(mask))
-                        throw TextException("invalid WCCPv2 method capability length", Here());
+                        throw TextException(ToSBuf("invalid WCCPv2 ", description, " capability length: ", valueSize), Here());
                     memcpy(&mask, router_capability_data_current + sizeof(*header), sizeof(mask));
-                    return ntohl(mask);
+                    mask = ntohl(mask);
+                    if (mask & expected)
+                        return true;
+                    // TODO: Translate method values to text (e.g., GRE or L2).
+                    debugs(80, DBG_IMPORTANT, "ERROR: WCCP router " << from_tmp << " has specified " << description << " " << mask << ", expected " << expected);
+                    return false;
                 };
 
                 switch (ntohs(header->type)) {
 
                 case WCCP2_CAPABILITY_FORWARDING_METHOD:
 
-                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.forwarding_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different forwarding method " << mask << ", expected " << Config.Wccp2.forwarding_method);
+                    if (!routerSupports("forwarding method", Config.Wccp2.forwarding_method)) {
                         wccp2ConnectionClose();
                         return;
                     }
@@ -1416,8 +1421,7 @@ wccp2HandleUdp(int sock, void *)
 
                 case WCCP2_CAPABILITY_ASSIGNMENT_METHOD:
 
-                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.assignment_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different assignment method " << mask << ", expected " << Config.Wccp2.assignment_method);
+                    if (!routerSupports("assignment method", Config.Wccp2.assignment_method)) {
                         wccp2ConnectionClose();
                         return;
                     }
@@ -1426,8 +1430,7 @@ wccp2HandleUdp(int sock, void *)
 
                 case WCCP2_CAPABILITY_RETURN_METHOD:
 
-                    if (const auto mask = methodMask(); !(mask & Config.Wccp2.return_method)) {
-                        debugs(80, DBG_IMPORTANT, "ERROR: wccp2HandleUdp: fatal error - A WCCP router has specified a different return method " << mask << ", expected " << Config.Wccp2.return_method);
+                    if (!routerSupports("return method", Config.Wccp2.return_method)) {
                         wccp2ConnectionClose();
                         return;
                     }
