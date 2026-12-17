@@ -38,7 +38,6 @@ void old_comm_reset_close(int fd);
 void comm_reset_close(const Comm::ConnectionPointer &conn);
 
 int comm_connect_addr(int sock, const Ip::Address &addr);
-void comm_init(void);
 
 int comm_open(int, int, Ip::Address &, int, const char *note);
 int comm_open_uds(int sock_type, int proto, struct sockaddr_un* addr, int flags);

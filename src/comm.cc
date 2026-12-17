@@ -1143,20 +1143,24 @@ commSetTcpNoDelay(int fd)
 
 #endif
 
-void
-comm_init(void)
+class CommRr : public RegisteredRunner
 {
-    assert(fd_table);
+public:
+    void claimMemoryNeeds() {
+        assert(fd_table);
 
-    /* XXX account fd_table */
-    /* Keep a few file descriptors free so that we don't run out of FD's
-     * after accepting a client but before it opens a socket or a file.
-     * Since Squid_MaxFD can be as high as several thousand, don't waste them */
-    RESERVED_FD = min(100, Squid_MaxFD / 4);
-
-    /* setup the select loop module */
-    Comm::SelectLoopInit();
-}
+        /* Keep a few file descriptors free so that we don't run out of FD's
+         * after accepting a client but before it opens a socket or a file.
+         * Since Squid_MaxFD can be as high as several thousand, don't waste them
+         */
+        RESERVED_FD = min(100, Squid_MaxFD / 4);
+    }
+    void endingShutdown() {
+        while (!TheHalfClosed().empty())
+            commStopHalfClosedMonitor(TheHalfClosed().pop());
+    }
+};
+DefineRunnerRegistrator(CommRr);
 
 #if USE_DELAY_POOLS
 // called when the queue is done waiting for the client bucket to fill

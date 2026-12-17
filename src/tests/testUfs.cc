@@ -7,6 +7,7 @@
  */
 
 #include "squid.h"
+#include "base/RunnersRegistry.h"
 #include "compat/cppunit.h"
 #include "DiskIO/DiskIOModule.h"
 #include "fde.h"
@@ -89,9 +90,7 @@ TestUfs::commonInit()
     Mem::Init();
 
     fde::Init();
-
-    comm_init();
-
+    RunRegisteredHere(RegisteredRunner::claimMemoryNeeds); // for Comm select loop initialization
     httpHeaderInitModule(); /* must go before any header processing (e.g. the one in errorInitialize) */
 
     inited = true;
