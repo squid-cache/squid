@@ -2048,8 +2048,6 @@ SquidShutdown()
 
     fdDumpOpen();
 
-    comm_exit();
-
     RunRegisteredHere(RegisteredRunner::finishShutdown);
 
     memClean();
