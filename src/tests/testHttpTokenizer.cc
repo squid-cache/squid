@@ -155,14 +155,14 @@ TestHttpTokenizer::testQuotedString()
             else if (!i.valid)
                 CPPUNIT_ASSERT_THROW((result = Http1::ParseQuotedString(tok, true)), TextException);
             else
-                CPPUNIT_ASSERT_EQUAL((result = Http1::ParseQuotedString(tok, true)), i.result);
+                CPPUNIT_ASSERT_EQUAL(i.result, (result = Http1::ParseQuotedString(tok, true)));
 
             if (i.valid && !i.needMoreData) {
                 // position correctly incremented past quoted-string
-                CPPUNIT_ASSERT_EQUAL(tok.remaining(), i.remains);
+                CPPUNIT_ASSERT_EQUAL(i.remains, tok.remaining());
             } else {
                 // no change to the raw data, including next-character position
-                CPPUNIT_ASSERT_EQUAL(tok.remaining(), i.buf);
+                CPPUNIT_ASSERT_EQUAL(i.buf, tok.remaining());
             }
         }
 
@@ -176,14 +176,14 @@ TestHttpTokenizer::testQuotedString()
             else if (!i.valid)
                 CPPUNIT_ASSERT_THROW((result = Http1::ParseQuotedString(tok, false)), TextException);
             else
-                CPPUNIT_ASSERT_EQUAL((result = Http1::ParseQuotedString(tok, false)), i.result);
+                CPPUNIT_ASSERT_EQUAL(i.result, (result = Http1::ParseQuotedString(tok, false)));
 
             if (i.valid && !i.needMoreData) {
                 // position correctly incremented past quoted-string
-                CPPUNIT_ASSERT_EQUAL(tok.remaining(), i.remains);
+                CPPUNIT_ASSERT_EQUAL(i.remains, tok.remaining());
             } else {
                 // no change to the raw data, including next-character position
-                CPPUNIT_ASSERT_EQUAL(tok.remaining(), i.buf);
+                CPPUNIT_ASSERT_EQUAL(i.buf, tok.remaining());
             }
         }
     }
