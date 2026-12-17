@@ -47,11 +47,13 @@ jobs:
 
     steps:
       # XXX: A hack to fix Ubuntu runners that were created in April 2025.
+      # XXX: Also fix AWS-hosted runners: https://github.com/actions/runner-images/issues/15347
       - name: Fix /etc/hosts
         run: |
           cat /etc/hosts
           cp -p /etc/hosts /tmp/etc-hosts.bak
           sudo sed --in-place -E 's/^(-e.*)/# \1/' /etc/hosts
+          sudo sed --in-place -E 's/^([[:blank:]]+ip)/# \1/' /etc/hosts
           diff -u /tmp/etc-hosts.bak /etc/hosts || true
 
       - name: Install prerequisite Linux packages
