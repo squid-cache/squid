@@ -1375,6 +1375,22 @@ RegisterModules()
     CallRunnerRegistrator(CarpRr);
     CallRunnerRegistrator(ClientDbRr);
     CallRunnerRegistrator(CollapsedForwardingRr);
+    CallRunnerRegistrator(CommRr);
+#if USE_DEVPOLL
+    CallRunnerRegistrator(CommDevPollRr);
+#endif
+#if USE_EPOLL
+    CallRunnerRegistrator(CommEpollRr);
+#endif
+#if USE_KQUEUE
+    CallRunnerRegistrator(CommKqueueRr);
+#endif
+#if USE_POLL
+    CallRunnerRegistrator(CommPollRr);
+#endif
+#if USE_SELECT
+    CallRunnerRegistrator(CommSelectRr);
+#endif
     CallRunnerRegistrator(MemStoreRr);
     CallRunnerRegistrator(PeerPoolMgrsRr);
     CallRunnerRegistrator(PeerSourceHashRr);
@@ -1592,9 +1608,6 @@ SquidMain(int argc, char **argv)
     if (IamPrimaryProcess())
         CpuAffinityCheck();
     CpuAffinityInit();
-
-    /* init comm module */
-    comm_init();
 
 #if USE_WIN32_SERVICE
 
@@ -2048,8 +2061,6 @@ SquidShutdown()
     DiskIOModule::FreeAllModules();
 
     fdDumpOpen();
-
-    comm_exit();
 
     RunRegisteredHere(RegisteredRunner::finishShutdown);
 

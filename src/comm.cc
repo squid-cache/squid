@@ -73,7 +73,6 @@ static void commHandleWriteHelper(void * data);
 
 /* STATIC */
 
-static DescriptorSet *TheHalfClosed = nullptr; /// the set of half-closed FDs
 static bool WillCheckHalfClosed = false; /// true if check is scheduled
 static EVH commHalfClosedCheck;
 static void commPlanHalfClosedCheck();
@@ -86,6 +85,13 @@ static void commConfigureLinger(int fd, OnOff);
 static void commSetTcpNoDelay(int);
 #endif
 static void commSetTcpRcvbuf(int, int);
+
+static DescriptorSet &
+TheHalfClosed()
+{
+    static DescriptorSet *TheHalfClosedFds = new DescriptorSet; /// the set of half-closed FDs
+    return *TheHalfClosedFds;
+}
 
 bool
 isOpen(const int fd)
@@ -1137,29 +1143,24 @@ commSetTcpNoDelay(int fd)
 
 #endif
 
-void
-comm_init(void)
+class CommRr : public RegisteredRunner
 {
-    assert(fd_table);
+public:
+    void claimMemoryNeeds() {
+        assert(fd_table);
 
-    /* XXX account fd_table */
-    /* Keep a few file descriptors free so that we don't run out of FD's
-     * after accepting a client but before it opens a socket or a file.
-     * Since Squid_MaxFD can be as high as several thousand, don't waste them */
-    RESERVED_FD = min(100, Squid_MaxFD / 4);
-
-    TheHalfClosed = new DescriptorSet;
-
-    /* setup the select loop module */
-    Comm::SelectLoopInit();
-}
-
-void
-comm_exit(void)
-{
-    delete TheHalfClosed;
-    TheHalfClosed = nullptr;
-}
+        /* Keep a few file descriptors free so that we don't run out of FD's
+         * after accepting a client but before it opens a socket or a file.
+         * Since Squid_MaxFD can be as high as several thousand, don't waste them
+         */
+        RESERVED_FD = min(100, Squid_MaxFD / 4);
+    }
+    void endingShutdown() {
+        while (!TheHalfClosed().empty())
+            commStopHalfClosedMonitor(TheHalfClosed().pop());
+    }
+};
+DefineRunnerRegistrator(CommRr);
 
 #if USE_DELAY_POOLS
 // called when the queue is done waiting for the client bucket to fill
@@ -1546,9 +1547,9 @@ checkTimeouts(void)
 void
 commStartHalfClosedMonitor(int fd)
 {
-    debugs(5, 5, "adding FD " << fd << " to " << *TheHalfClosed);
+    debugs(5, 5, "adding FD " << fd << " to " << TheHalfClosed());
     assert(isOpen(fd) && !commHasHalfClosedMonitor(fd));
-    (void)TheHalfClosed->add(fd); // could also assert the result
+    (void)TheHalfClosed().add(fd); // could also assert the result
     fd_table[fd].codeContext = CodeContext::Current();
     commPlanHalfClosedCheck(); // may schedule check if we added the first FD
 }
@@ -1557,7 +1558,7 @@ static
 void
 commPlanHalfClosedCheck()
 {
-    if (!WillCheckHalfClosed && !TheHalfClosed->empty()) {
+    if (!WillCheckHalfClosed && !TheHalfClosed().empty()) {
         eventAdd("commHalfClosedCheck", &commHalfClosedCheck, nullptr, 1.0, 1);
         WillCheckHalfClosed = true;
     }
@@ -1569,13 +1570,11 @@ static
 void
 commHalfClosedCheck(void *)
 {
-    debugs(5, 5, "checking " << *TheHalfClosed);
+    debugs(5, 5, "checking " << TheHalfClosed());
 
-    typedef DescriptorSet::const_iterator DSCI;
-    const DSCI end = TheHalfClosed->end();
-    for (DSCI i = TheHalfClosed->begin(); i != end; ++i) {
+    for (const auto &i : TheHalfClosed()) {
         Comm::ConnectionPointer c = new Comm::Connection; // XXX: temporary. make HalfClosed a list of these.
-        c->fd = *i;
+        c->fd = i;
         if (!fd_table[c->fd].halfClosedReader) { // not reading already
             CallBack(fd_table[c->fd].codeContext, [&c] {
                 AsyncCall::Pointer call = commCbCall(5,4, "commHalfClosedReader",
@@ -1596,14 +1595,14 @@ commHalfClosedCheck(void *)
 bool
 commHasHalfClosedMonitor(int fd)
 {
-    return TheHalfClosed->has(fd);
+    return TheHalfClosed().has(fd);
 }
 
 /// stop waiting for possibly half-closed connection to close
 void
 commStopHalfClosedMonitor(int const fd)
 {
-    debugs(5, 5, "removing FD " << fd << " from " << *TheHalfClosed);
+    debugs(5, 5, "removing FD " << fd << " from " << TheHalfClosed());
 
     // cancel the read if one was scheduled
     AsyncCall::Pointer reader = fd_table[fd].halfClosedReader;
@@ -1611,7 +1610,7 @@ commStopHalfClosedMonitor(int const fd)
         Comm::ReadCancel(fd, reader);
     fd_table[fd].halfClosedReader = nullptr;
 
-    TheHalfClosed->del(fd);
+    TheHalfClosed().del(fd);
 }
 
 /// I/O handler for the possibly half-closed connection monitoring code
