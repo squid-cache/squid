@@ -1884,6 +1884,8 @@ parse_http_header_replace(HeaderManglers **pm)
     }
 
     const char *value = ConfigParser::NextQuotedOrToEol();
+    if (!value)
+        throw TextException("missing header replacement value", Here());
 
     if (!*pm)
         *pm = new HeaderManglers;
