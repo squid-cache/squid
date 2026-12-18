@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: squidcache/buildfarm-${{ matrix.os }}:stable
-      options: --user 1001 # uid used by worfklow runner
+      options: --user ${{ matrix.os == 'opensuse-leap' && '0' || '1001' }}
 
     name: linux-distros(${{ matrix.os }},${{ matrix.compiler.CC }},${{ matrix.layer.nick }})
     env:
@@ -63,6 +63,10 @@ jobs:
       CXX: /usr/bin/ccache ${{ matrix.compiler.CXX }}
 
     steps:
+      - name: Install openSUSE Leap build prerequisites
+        if: matrix.os == 'opensuse-leap'
+        run: zypper --non-interactive install --no-recommends findutils
+
       - name: Checkout Sources
         uses: actions/checkout@v4
 
@@ -77,7 +81,12 @@ jobs:
       - name: Run test-builds
         id: test-builds
         run: |
-          ./test-builds.sh ${{ matrix.layer.name }}
+          if [ "${{ matrix.os }}" = opensuse-leap ]; then
+            chown -R 1001:1001 "$GITHUB_WORKSPACE"
+            setpriv --reuid=1001 --regid=1001 --clear-groups ./test-builds.sh ${{ matrix.layer.name }}
+          else
+            ./test-builds.sh ${{ matrix.layer.name }}
+          fi
 
       - name: Publish build logs
         if: success() || failure()
