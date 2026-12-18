@@ -65,7 +65,7 @@ jobs:
     steps:
       - name: Install openSUSE Leap build prerequisites
         if: matrix.os == 'opensuse-leap'
-        run: zypper --non-interactive install --no-recommends findutils
+        run: zypper --non-interactive install --no-recommends diffutils findutils
 
       - name: Checkout Sources
         uses: actions/checkout@v4
