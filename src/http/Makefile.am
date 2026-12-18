@@ -33,6 +33,8 @@ libhttp_la_SOURCES = \
 	StatusLine.h \
 	Stream.cc \
 	Stream.h \
+	Tokenizer.cc \
+	Tokenizer.h \
 	forward.h
 
 libhttp_la_LIBADD= one/libhttp1.la

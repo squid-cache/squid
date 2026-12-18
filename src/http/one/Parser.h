@@ -12,8 +12,7 @@
 #include "anyp/ProtocolVersion.h"
 #include "http/one/forward.h"
 #include "http/StatusCode.h"
-#include "parser/forward.h"
-#include "sbuf/SBuf.h"
+#include "http/Tokenizer.h"
 
 namespace Http {
 namespace One {
@@ -41,7 +40,7 @@ class Parser : public RefCountable
 {
 public:
     typedef SBuf::size_type size_type;
-    typedef ::Parser::Tokenizer Tokenizer;
+    using Tokenizer = Http::Tokenizer;
 
     Parser() = default;
     Parser(const Parser &) = default;
@@ -107,18 +106,6 @@ public:
      */
     Http::StatusCode parseStatusCode = Http::scNone;
 
-    /// Whitespace between regular protocol elements.
-    /// Seen in RFCs as OWS, RWS, BWS, SP/HTAB but may be "relaxed" by us.
-    /// See also: DelimiterCharacters().
-    static const CharacterSet &WhitespaceCharacters();
-
-    /// Whitespace between protocol elements in restricted contexts like
-    /// request line, status line, asctime-date, and credentials
-    /// Seen in RFCs as SP but may be "relaxed" by us.
-    /// See also: WhitespaceCharacters().
-    /// XXX: Misnamed and overused.
-    static const CharacterSet &DelimiterCharacters();
-
 protected:
     /**
      * detect and skip the CRLF or (if tolerant) LF line terminator
@@ -161,17 +148,6 @@ private:
     void cleanMimePrefix();
     void unfoldMime();
 };
-
-/// skips and, if needed, warns about RFC 7230 BWS ("bad" whitespace)
-/// \throws InsufficientInput when the end of BWS cannot be confirmed
-/// \sa WhitespaceCharacters() for the definition of BWS characters
-/// \sa ParseStrictBws() that avoids WhitespaceCharacters() uncertainties
-void ParseBws(Parser::Tokenizer &);
-
-/// Like ParseBws() but only skips CharacterSet::WSP characters. This variation
-/// must be used if the next element may start with CR or any other character
-/// from RelaxedDelimiterCharacters().
-void ParseStrictBws(Parser::Tokenizer &);
 
 /// the right debugs() level for logging HTTP violation messages
 int ErrorLevel();

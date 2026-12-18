@@ -32,8 +32,6 @@ typedef RefCount<Http::One::ResponseParser> ResponseParserPointer;
 /// CRLF textual representation
 const SBuf &CrLf();
 
-using ::Parser::InsufficientInput;
-
 } // namespace One
 } // namespace Http
 
