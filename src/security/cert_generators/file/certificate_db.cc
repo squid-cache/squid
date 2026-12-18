@@ -336,7 +336,8 @@ Ssl::CertificateDb::addCertAndPrivateKey(std::string const &useKey, const Securi
     }
 
     const auto tm = X509_getm_notAfter(cert.get());
-    row.setValue(cnlExp_date, std::string(reinterpret_cast<char *>(tm->data), tm->length).c_str());
+    // XXX: Performance regression. c_str() reallocates memory
+    row.setValue(cnlExp_date, AsnToSBuf(*tm).c_str());
     const auto subject = OneLineSummary(*X509_get_subject_name(cert.get()));
     row.setValue(cnlName, subject.get());
     row.setValue(cnlKey, useKey.c_str());
