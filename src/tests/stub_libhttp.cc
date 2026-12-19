@@ -87,7 +87,6 @@ const char *StatusCodeString(const Http::StatusCode) STUB_RETVAL(nullptr)
 #include "http/StatusLine.h"
 namespace Http
 {
-void StatusLine::init() STUB
 void StatusLine::clean() STUB
 void StatusLine::set(const AnyP::ProtocolVersion &, Http::StatusCode, const char *) STUB
 const char *StatusLine::reason() const STUB_RETVAL(nullptr)
