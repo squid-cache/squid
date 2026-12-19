@@ -2099,7 +2099,6 @@ PREDEFINED             = __cplusplus \
                          USE_SSL_CRTD \
                          USE_OPENSSL \
                          USE_UNLINKD \
-                         USE_WCCP \
                          USE_WCCPv2 \
                          USE_WIN32_SERVICE \
                          WITH_VALGRIND \
