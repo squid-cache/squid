@@ -78,8 +78,6 @@ static void dump_peers(StoreEntry *, CachePeers *);
 
 static unsigned short echo_port;
 
-static int NLateReplies = 0;
-
 const char *
 neighborTypeStr(const CachePeer * p)
 {
@@ -880,8 +878,6 @@ neighborCountIgnored(CachePeer * p)
         return;
 
     ++ p->stats.ignored_replies;
-
-    ++NLateReplies;
 }
 
 static void
