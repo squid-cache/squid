@@ -25,6 +25,7 @@ class TestSslGadgets: public CPPUNIT_NS::TestFixture
     CPPUNIT_TEST(testLongHostName);
     CPPUNIT_TEST(testLongHostNameWithoutShortParent);
     CPPUNIT_TEST(testLongHostNameWithMimicking);
+    CPPUNIT_TEST(testLongHostNameWithSubjectWithoutCn);
     CPPUNIT_TEST_SUITE_END();
 
 protected:
@@ -32,6 +33,7 @@ protected:
     void testLongHostName();
     void testLongHostNameWithoutShortParent();
     void testLongHostNameWithMimicking();
+    void testLongHostNameWithSubjectWithoutCn();
 };
 
 CPPUNIT_TEST_SUITE_REGISTRATION( TestSslGadgets );
@@ -173,6 +175,41 @@ TestSslGadgets::testLongHostNameWithMimicking()
     const AltNames altNames(cert);
     CPPUNIT_ASSERT_EQUAL(size_t(1), altNames.dnsNames.size());
     CPPUNIT_ASSERT_EQUAL(std::string(LongHostName), altNames.dnsNames.front());
+    CPPUNIT_ASSERT(!altNames.critical);
+}
+
+void
+TestSslGadgets::testLongHostNameWithSubjectWithoutCn()
+{
+    // an origin server certificate with Subject O but without Subject CN
+    Ssl::CertificateProperties originProperties;
+    prepare(originProperties, "origin.example.test");
+    const auto originCert = generate(originProperties);
+    const auto originSubject = X509_get_subject_name(originCert.get());
+    CPPUNIT_ASSERT(originSubject);
+    const auto cnIndex = X509_NAME_get_index_by_NID(originSubject, NID_commonName, -1);
+    CPPUNIT_ASSERT(cnIndex >= 0);
+    X509_NAME_ENTRY_free(X509_NAME_delete_entry(originSubject, cnIndex));
+    const auto organization = reinterpret_cast<const unsigned char *>("Example Origin");
+    CPPUNIT_ASSERT(X509_NAME_add_entry_by_NID(originSubject, NID_organizationName, MBSTRING_ASC, organization, -1, -1, 0));
+
+    // sslproxy_cert_adapt setCommonName applied to that mimicked certificate,
+    // with a name that does not fit into Subject CN, even as a wildcard
+    Ssl::CertificateProperties properties;
+    prepare(properties, LongHostNameWithoutShortParent);
+    properties.mimicCert.resetAndLock(originCert.get());
+    properties.setCommonName = true;
+    const auto cert = generate(properties);
+
+    // the subject is not empty: it has the mimicked O but no CN
+    CPPUNIT_ASSERT_EQUAL(std::string(), commonName(cert));
+    CPPUNIT_ASSERT_EQUAL(1, X509_NAME_entry_count(X509_get_subject_name(cert.get())));
+
+    // subjectAltName names the requested host and is not critical because the
+    // subject is not empty (RFC 5280 Section 4.2.1.6)
+    const AltNames altNames(cert);
+    CPPUNIT_ASSERT_EQUAL(size_t(1), altNames.dnsNames.size());
+    CPPUNIT_ASSERT_EQUAL(std::string(LongHostNameWithoutShortParent), altNames.dnsNames.front());
     CPPUNIT_ASSERT(!altNames.critical);
 }
 
