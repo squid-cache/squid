@@ -571,6 +571,32 @@ Ssl::ParseCommonNameAt(X509_NAME &name, const int cnIndex)
     return std::nullopt;
 }
 
+/// Adds a new subjectAltName extension containing the given name or returns
+/// false; expects the caller to check for the existing subjectAltName extension
+static bool
+addAltName(Security::CertPointer &cert, const AnyP::Host &altNameValue)
+{
+    // RFC 5280 Section 4.2.1.6 requires a critical subjectAltName extension
+    // in certificates with an empty subject field.
+    const auto subject = X509_get_subject_name(cert.get());
+    const auto critical = !subject || X509_NAME_entry_count(subject) <= 0;
+
+    // We create an "IP:address" or "DNS:name" text that X509V3_EXT_conf_nid()
+    // then parses and converts to OpenSSL GEN_IPADD or GEN_DNS GENERAL_NAME.
+    // TODO: Use X509_add1_ext_i2d() to add a GENERAL_NAME extension directly:
+    // https://github.com/openssl/openssl/issues/11706#issuecomment-633180151
+    const auto altNamePrefix = altNameValue.ip() ? "IP:" : "DNS:";
+    auto altName = ToSBuf(critical ? "critical," : "", altNamePrefix, altNameValue);
+    const auto ext = X509V3_EXT_conf_nid(nullptr, nullptr, NID_subject_alt_name, altName.c_str());
+    if (!ext)
+        return false;
+
+    const bool result = X509_add_ext(cert.get(), ext, -1);
+
+    X509_EXTENSION_free(ext);
+    return result;
+}
+
 /// Adds a new subjectAltName extension containing Subject CN or returns false
 /// expects the caller to check for the existing subjectAltName extension
 static bool
@@ -588,20 +614,20 @@ addAltNameWithSubjectCn(Security::CertPointer &cert)
     if (!cn)
         return false;
 
-    // We create an "IP:address" or "DNS:name" text that X509V3_EXT_conf_nid()
-    // then parses and converts to OpenSSL GEN_IPADD or GEN_DNS GENERAL_NAME.
-    // TODO: Use X509_add1_ext_i2d() to add a GENERAL_NAME extension directly:
-    // https://github.com/openssl/openssl/issues/11706#issuecomment-633180151
-    const auto altNamePrefix = cn->ip() ? "IP:" : "DNS:";
-    auto altName = ToSBuf(altNamePrefix, *cn);
-    const auto ext = X509V3_EXT_conf_nid(nullptr, nullptr, NID_subject_alt_name, altName.c_str());
-    if (!ext)
+    return addAltName(cert, *cn);
+}
+
+/// Adds a new subjectAltName extension containing the given domain name that
+/// is too long for Subject CN (see MaxCnLen) or returns false; expects the
+/// caller to check for the existing subjectAltName extension
+static bool
+addAltNameWithLongDomainName(Security::CertPointer &cert, const std::string &rawName)
+{
+    const auto name = AnyP::Host::ParseSimpleDomainName(SBuf(rawName));
+    if (!name)
         return false;
 
-    const bool result = X509_add_ext(cert.get(), ext, -1);
-
-    X509_EXTENSION_free(ext);
-    return result;
+    return addAltName(cert, *name);
 }
 
 static bool buildCertificate(Security::CertPointer & cert, Ssl::CertificateProperties const &properties)
@@ -679,8 +705,18 @@ static bool buildCertificate(Security::CertPointer & cert, Ssl::CertificatePrope
         addedExtensions += mimicExtensions(cert, properties.mimicCert, properties.signWithX509);
     }
 
-    if (useCommonNameAsAltName && addAltNameWithSubjectCn(cert))
-        ++addedExtensions;
+    if (useCommonNameAsAltName) {
+        // RFC 5280 limits CN length but not dNSName length. When
+        // replaceCommonName() could not put the entire name into CN,
+        // subjectAltName still names the requested host (and only it):
+        // Clients match host names against subjectAltName (RFC 9525) and
+        // ignore CN when subjectAltName contains a DNS name.
+        const auto added = (properties.commonName.length() > MaxCnLen) ?
+                           addAltNameWithLongDomainName(cert, properties.commonName) :
+                           addAltNameWithSubjectCn(cert);
+        if (added)
+            ++addedExtensions;
+    }
 
     // According to RFC 5280, using extensions requires v3 certificate.
     if (addedExtensions)
