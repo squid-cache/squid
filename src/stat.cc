@@ -215,11 +215,19 @@ DumpIoStats(Mgr::IoActionData& stats, StoreEntry* sentry)
     storeAppendPrintf(sentry, "Read Histogram:\n");
 
     for (i = 0; i < IoStats::histSize; ++i) {
-        storeAppendPrintf(sentry, "%5d-%5d: %9.0f %2.0f%%\n",
-                          i ? (1 << (i - 1)) + 1 : 1,
-                          1 << i,
-                          stats.http_read_hist[i],
-                          Math::doublePercent(stats.http_read_hist[i], stats.http_reads));
+        if (i < IoStats::histSize - 1) {
+            storeAppendPrintf(sentry, "%5d-%5d: %9.0f %2.0f%%\n",
+                              i ? (1 << (i - 1)) + 1 : 1,
+                              1 << i,
+                              stats.http_read_hist[i],
+                              Math::doublePercent(stats.http_read_hist[i], stats.http_reads));
+        } else {
+            // the last bin also counts all larger reads (IoStats::ReadBin())
+            storeAppendPrintf(sentry, "%5d+     : %9.0f %2.0f%%\n",
+                              (1 << (i - 1)) + 1,
+                              stats.http_read_hist[i],
+                              Math::doublePercent(stats.http_read_hist[i], stats.http_reads));
+        }
     }
 
     storeAppendPrintf(sentry, "\n");
@@ -228,11 +236,19 @@ DumpIoStats(Mgr::IoActionData& stats, StoreEntry* sentry)
     storeAppendPrintf(sentry, "Read Histogram:\n");
 
     for (i = 0; i < IoStats::histSize; ++i) {
-        storeAppendPrintf(sentry, "%5d-%5d: %9.0f %2.0f%%\n",
-                          i ? (1 << (i - 1)) + 1 : 1,
-                          1 << i,
-                          stats.ftp_read_hist[i],
-                          Math::doublePercent(stats.ftp_read_hist[i], stats.ftp_reads));
+        if (i < IoStats::histSize - 1) {
+            storeAppendPrintf(sentry, "%5d-%5d: %9.0f %2.0f%%\n",
+                              i ? (1 << (i - 1)) + 1 : 1,
+                              1 << i,
+                              stats.ftp_read_hist[i],
+                              Math::doublePercent(stats.ftp_read_hist[i], stats.ftp_reads));
+        } else {
+            // the last bin also counts all larger reads (IoStats::ReadBin())
+            storeAppendPrintf(sentry, "%5d+     : %9.0f %2.0f%%\n",
+                              (1 << (i - 1)) + 1,
+                              stats.ftp_read_hist[i],
+                              Math::doublePercent(stats.ftp_read_hist[i], stats.ftp_reads));
+        }
     }
 
     storeAppendPrintf(sentry, "\n");
