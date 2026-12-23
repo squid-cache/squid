@@ -995,9 +995,6 @@ Ftp::Client::maybeReadVirginBody()
 void
 Ftp::Client::dataRead(const CommIoCbParams &io)
 {
-    int j;
-    int bin;
-
     data.read_pending = false;
 
     debugs(9, 3, "FD " << io.fd << " Read " << io.size << " bytes");
@@ -1026,10 +1023,7 @@ Ftp::Client::dataRead(const CommIoCbParams &io)
 #endif
         ++ IOStats.Ftp.reads;
 
-        for (j = io.size - 1, bin = 0; j; ++bin)
-            j >>= 1;
-
-        ++ IOStats.Ftp.read_hist[bin];
+        ++ IOStats.Ftp.read_hist[IoStats::ReadBin(io.size)];
     }
 
     if (io.flag != Comm::OK) {

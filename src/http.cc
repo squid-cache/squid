@@ -1249,11 +1249,7 @@ HttpStateData::readReply(const CommIoCbParams &io)
         statCounter.server.http.kbytes_in += rd.size;
         ++ IOStats.Http.reads;
 
-        int bin = 0;
-        for (int clen = rd.size - 1; clen; ++bin)
-            clen >>= 1;
-
-        ++ IOStats.Http.read_hist[bin];
+        ++ IOStats.Http.read_hist[IoStats::ReadBin(rd.size)];
 
         request->hier.notePeerRead();
     }
