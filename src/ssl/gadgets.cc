@@ -373,7 +373,7 @@ extensionToAsn(SpecificAsnType &extension, const X509V3_EXT_METHOD &method)
     // const auto expected = ExtensionAsnItemType<SpecificAsnType>();
     // if (ASN1_ITEM_ptr(method.it) != expected) return nullptr;
 
-    const auto &extensionValue = To_ASN1_VALUE<SpecificAsnType>(extension);
+    auto &extensionValue = To_ASN1_VALUE<SpecificAsnType>(extension);
     // XXX: Encapsulate this ASN1_item_i2d()+Ssl::UniqueUnsignedChars() pattern
     // to fix other ASN1_item_i2d() callers that forgot to call OPENSSL_free().
     unsigned char *derBufRaw = nullptr; // allocated by ASN1_item_i2d() below
