@@ -464,12 +464,11 @@ Http::Stream::buildRangeHeader(HttpReply *rep)
          * So, we can either re-request, or generate an error
          */
         http->request->ignoreRange(range_err);
-    } else {
+    } else if (const auto actual_clen = http->prepPartialResponseGeneration()) {
+        // prepPartialResponseGeneration() must precede range_iter accesses
+
         /* XXX: TODO: Review, this unconditional set may be wrong. */
         rep->sline.set(rep->sline.version, Http::scPartialContent);
-
-        // before range_iter accesses
-        const auto actual_clen = http->prepPartialResponseGeneration();
 
         const int spec_count = http->request->range->specs.size();
 
@@ -491,10 +490,13 @@ Http::Stream::buildRangeHeader(HttpReply *rep)
         }
 
         /* replace Content-Length header */
-        assert(actual_clen >= 0);
+        assert(*actual_clen >= 0);
         hdr->delById(Http::HdrType::CONTENT_LENGTH);
-        hdr->putInt64(Http::HdrType::CONTENT_LENGTH, actual_clen);
-        debugs(33, 3, "actual content length: " << actual_clen);
+        hdr->putInt64(Http::HdrType::CONTENT_LENGTH, *actual_clen);
+        debugs(33, 3, "actual content length: " << *actual_clen);
+    } else {
+        // the 206 response would need a Content-Length beyond int64_t
+        http->request->ignoreRange("multipart response too long");
     }
 }
 

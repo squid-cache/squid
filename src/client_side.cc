@@ -114,6 +114,7 @@
 #include "security/NegotiationHistory.h"
 #include "servers/forward.h"
 #include "SquidConfig.h"
+#include "SquidMath.h"
 #include "StatCounters.h"
 #include "StatHist.h"
 #include "Store.h"
@@ -732,14 +733,15 @@ clientPackRangeHdr(const HttpReplyPointer &rep, const HttpHdrRangeSpec * spec, S
 }
 
 /** returns expected content length for multi-range replies
+ * or nothing when that length does not fit int64_t
  * note: assumes that httpHdrRangeCanonize has already been called
  * warning: assumes that HTTP headers for individual ranges at the
  *          time of the actual assembly will be exactly the same as
  *          the headers when clientMRangeCLen() is called */
-int64_t
+std::optional<int64_t>
 ClientHttpRequest::mRangeCLen() const
 {
-    int64_t clen = 0;
+    std::optional<int64_t> clen = 0;
     MemBuf mb;
 
     assert(memObject());
@@ -752,12 +754,16 @@ ClientHttpRequest::mRangeCLen() const
         mb.reset();
         clientPackRangeHdr(&storeEntry()->mem().freshestReply(),
                            *pos, range_iter.boundary, &mb);
-        clen += mb.size;
 
-        /* account for range content */
-        clen += (*pos)->length;
+        /* account for the headers and the content of this range */
+        clen = IncreaseSum(*clen, mb.size, (*pos)->length);
+        if (!clen) {
+            debugs(33, 2, "multipart length overflows after adding " << mb.size << " + " << (*pos)->length);
+            mb.clean();
+            return std::nullopt;
+        }
 
-        debugs(33, 6, "clientMRangeCLen: (clen += " << mb.size << " + " << (*pos)->length << ") == " << clen);
+        debugs(33, 6, "clientMRangeCLen: (clen += " << mb.size << " + " << (*pos)->length << ") == " << *clen);
         ++pos;
     }
 
@@ -766,7 +772,7 @@ ClientHttpRequest::mRangeCLen() const
 
     clientPackTermBound(range_iter.boundary, &mb);
 
-    clen += mb.size;
+    clen = IncreaseSum(*clen, mb.size);
 
     mb.clean();
 
