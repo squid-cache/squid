@@ -182,6 +182,13 @@ DOC_START
 	This option is not yet supported by Squid-3.
 DOC_END
 
+# Options removed in 8.x
+NAME: wccp_address wccp_router wccp_version
+TYPE: obsolete
+DOC_START
+	Remove this line. Squid no longer supports WCCPv1.
+DOC_END
+
 # Options removed in 7.x
 NAME: esi_parser
 TYPE: obsolete
@@ -8149,27 +8156,9 @@ DOC_START
 DOC_END
 
 COMMENT_START
- WCCPv1 AND WCCPv2 CONFIGURATION OPTIONS
+ WCCPv2 CONFIGURATION OPTIONS
  -----------------------------------------------------------------------------
 COMMENT_END
-
-NAME: wccp_router
-TYPE: address
-LOC: Config.Wccp.router
-DEFAULT: any_addr
-DEFAULT_DOC: WCCP disabled.
-IFDEF: USE_WCCP
-DOC_START
-	Use this option to define your WCCP ``home'' router for
-	Squid.
-
-	wccp_router supports a single WCCP(v1) router
-
-	wccp2_router supports multiple WCCPv2 routers
-
-	only one of the two may be used at the same time and defines
-	which version of WCCP to use.
-DOC_END
 
 NAME: wccp2_router
 TYPE: IpAddress_list
@@ -8178,33 +8167,7 @@ DEFAULT: none
 DEFAULT_DOC: WCCPv2 disabled.
 IFDEF: USE_WCCPv2
 DOC_START
-	Use this option to define your WCCP ``home'' router for
-	Squid.
-
-	wccp_router supports a single WCCP(v1) router
-
-	wccp2_router supports multiple WCCPv2 routers
-
-	only one of the two may be used at the same time and defines
-	which version of WCCP to use.
-DOC_END
-
-NAME: wccp_version
-TYPE: int
-LOC: Config.Wccp.version
-DEFAULT: 4
-IFDEF: USE_WCCP
-DOC_START
-	This directive is only relevant if you need to set up WCCP(v1)
-	to some very old and end-of-life Cisco routers. In all other
-	setups it must be left unset or at the default setting.
-	It defines an internal version in the WCCP(v1) protocol,
-	with version 4 being the officially documented protocol.
-
-	According to some users, Cisco IOS 11.2 and earlier only
-	support WCCP version 3.  If you're using that or an earlier
-	version of IOS, you may need to change this value to 3, otherwise
-	do not specify this parameter.
+	Specify the IP addresses of one or more WCCPv2 routers.
 DOC_END
 
 NAME: wccp2_rebuild_wait
@@ -8339,19 +8302,6 @@ IFDEF: USE_WCCPv2
 DOC_START
 	Each cache server gets assigned a set of the destination
 	hash proportional to their weight.
-DOC_END
-
-NAME: wccp_address
-TYPE: address
-LOC: Config.Wccp.address
-DEFAULT: 0.0.0.0
-DEFAULT_DOC: Address selected by the operating system.
-IFDEF: USE_WCCP
-DOC_START
-	Use this option if you require WCCP(v1) to use a specific
-	interface address.
-
-	The default behavior is to not bind to any specific address.
 DOC_END
 
 NAME: wccp2_address

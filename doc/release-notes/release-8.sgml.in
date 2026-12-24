@@ -126,7 +126,10 @@ This section gives an account of those changes in three categories:
 <sect1>Removed directives<label id="removeddirectives">
 <p>
 <descrip>
-	<p>No removed directives in this version.
+	<tag>wccp_address, wccp_router, wccp_version</tag>
+	<p>Squid no longer supports WCCPv1. Remove these directives.
+	   If your router supports WCCPv2, configure it for WCCPv2 and
+	   use <em>wccp2_router</em> and, if needed, <em>wccp2_address</em>.
 
 </descrip>
 
@@ -171,7 +174,9 @@ This section gives an account of those changes in three categories:
 <sect1>Removed options<label id="removedoptions">
 <p>
 <descrip>
-	<p>No removed options in this version.
+	<tag>--disable-wccp</tag>
+	<p>Squid no longer supports WCCPv1. The <em>--disable-wccpv2</em>
+	   option is unchanged.
 
 </descrip>
 
