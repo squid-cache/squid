@@ -45,6 +45,10 @@ jobs:
 
     runs-on: ubuntu-24.04
 
+    env:
+      CC: /usr/bin/ccache gcc
+      CXX: /usr/bin/ccache g++
+
     steps:
       # XXX: A hack to fix Ubuntu runners that were created in April 2025.
       # XXX: Also fix AWS-hosted runners: https://github.com/actions/runner-images/issues/15347
@@ -62,7 +66,7 @@ jobs:
           sudo sed --in-place -E 's/^(Types: deb)$/\1 deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get --quiet=2 update
           sudo apt-get --quiet=2 build-dep squid
-          sudo apt-get --quiet=2 install libtool-bin
+          sudo apt-get --quiet=2 install libtool-bin ccache
 
       - name: Setup a nodejs environment
         uses: actions/setup-node@v4
@@ -73,6 +77,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: ${{ env.CHECKOUT_FETCH_DEPTH }}
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2.19
+        with:
+          verbose: 2 # default 0
+          max-size: "512MB"
+          key: "functionality-test"
+          evict-old-files: "14d"
 
       - run: ./bootstrap.sh
       - run: ./configure --with-openssl
