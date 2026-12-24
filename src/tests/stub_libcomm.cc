@@ -50,7 +50,6 @@ void Comm::IoCallback::cancel(const char *) STUB
 void Comm::IoCallback::finish(Comm::Flag, int) STUB
 
 #include "comm/Loops.h"
-void Comm::SelectLoopInit(void) STUB
 void Comm::SetSelect(int, unsigned int, PF *, void *, time_t) STUB
 Comm::Flag Comm::DoSelect(int) STUB_RETVAL(Comm::COMM_ERROR)
 void Comm::QuickPollRequired(void) STUB

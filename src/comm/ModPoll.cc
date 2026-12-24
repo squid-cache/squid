@@ -11,7 +11,9 @@
 #include "squid.h"
 
 #if USE_POLL
+
 #include "anyp/PortCfg.h"
+#include "base/RunnersRegistry.h"
 #include "comm/Connection.h"
 #include "comm/Loops.h"
 #include "fd.h"
@@ -53,7 +55,6 @@ static int MAX_POLL_TIME = 1000;    /* see also Comm::QuickPollRequired() */
 static int fdIsTcpListen(int fd);
 static int fdIsUdpListen(int fd);
 static int fdIsDns(int fd);
-static OBJH commIncomingStats;
 static int comm_check_incoming_poll_handlers(int nfds, int *fds);
 static void comm_poll_dns_incoming(void);
 
@@ -475,20 +476,6 @@ comm_poll_dns_incoming(void)
 }
 
 static void
-commPollRegisterWithCacheManager(void)
-{
-    Mgr::RegisterAction("comm_poll_incoming",
-                        "comm_incoming() stats",
-                        commIncomingStats, 0, 1);
-}
-
-void
-Comm::SelectLoopInit(void)
-{
-    commPollRegisterWithCacheManager();
-}
-
-static void
 commIncomingStats(StoreEntry * sentry)
 {
     storeAppendPrintf(sentry, "Current incoming_udp_interval: %d\n",
@@ -506,6 +493,13 @@ commIncomingStats(StoreEntry * sentry)
     storeAppendPrintf(sentry, "HTTP Messages handled per comm_poll_tcp_incoming() call:\n");
     statCounter.comm_tcp.history.dump(sentry, statHistIntDumper);
 }
+
+class CommPollRr : public RegisteredRunner
+{
+public:
+    void useConfig() { Mgr::RegisterAction("comm_poll_incoming", "comm_incoming() stats", commIncomingStats, 0, 1); }
+};
+DefineRunnerRegistrator(CommPollRr);
 
 /* Called by async-io or diskd to speed up the polling */
 void
