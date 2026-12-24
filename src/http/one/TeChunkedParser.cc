@@ -126,8 +126,8 @@ Http::One::TeChunkedParser::parseChunkMetadataSuffix(Tokenizer &tok)
     // bad or insufficient input, like in the code below. TODO: Expand up.
     try {
         // Bug 4492: IBM_HTTP_Server sends SP after chunk-size.
-        // No ParseBws() here because it may consume CR required further below.
-        ParseStrictBws(tok);
+        // use WSP here because relaxed mode parse may consume CR required further below.
+        tok.skipBws("after chunk-size", CharacterSet::WSP);
 
         parseChunkExtensions(tok); // a possibly empty chunk-ext list
         tok.skipRequired("CRLF after [chunk-ext]", Http1::CrLf());
@@ -149,7 +149,7 @@ Http::One::TeChunkedParser::parseChunkExtensions(Tokenizer &callerTok)
     do {
         auto tok = callerTok;
 
-        ParseBws(tok);
+        tok.skipBws("looking for chunk-ext ';' delimiter");
 
         if (!tok.skip(';'))
             return; // reached the end of extensions (if any)
@@ -174,17 +174,17 @@ Http::One::TeChunkedParser::parseOneChunkExtension(Tokenizer &callerTok)
 {
     auto tok = callerTok;
 
-    ParseBws(tok); // Bug 4492: ICAP servers send SP before chunk-ext-name
+    tok.skipBws("before chunk-ext-name"); // Bug 4492: ICAP servers send SP before chunk-ext-name
 
     const auto extName = tok.prefix("chunk-ext-name", CharacterSet::TCHAR);
     callerTok = tok; // in case we determine that this is a valueless chunk-ext
 
-    ParseBws(tok);
+    tok.skipBws("after chunk-ext-name");
 
     if (!tok.skip('='))
         return; // parsed a valueless chunk-ext
 
-    ParseBws(tok);
+    tok.skipBws("before chunk-ext-val");
 
     // optimization: the only currently supported extension needs last-chunk
     if (!theChunkSize && customExtensionValueParser)
