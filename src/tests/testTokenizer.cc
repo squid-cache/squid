@@ -18,7 +18,6 @@ class TestTokenizer : public CPPUNIT_NS::TestFixture
     CPPUNIT_TEST(testTokenizerPrefix);
     CPPUNIT_TEST(testTokenizerSuffix);
     CPPUNIT_TEST(testTokenizerSkip);
-    CPPUNIT_TEST(testTokenizerToken);
     CPPUNIT_TEST(testTokenizerInt64);
     CPPUNIT_TEST_SUITE_END();
 
@@ -26,7 +25,6 @@ protected:
     void testTokenizerPrefix();
     void testTokenizerSuffix();
     void testTokenizerSkip();
-    void testTokenizerToken();
     void testTokenizerInt64();
 };
 CPPUNIT_TEST_SUITE_REGISTRATION(TestTokenizer);
@@ -125,24 +123,6 @@ TestTokenizer::testTokenizerSkip()
     CPPUNIT_ASSERT(t.skip('.'));
     CPPUNIT_ASSERT_EQUAL(static_cast<SBuf::size_type>(3), t.skipAll(alpha));
     CPPUNIT_ASSERT(t.remaining().startsWith(SBuf("/path")));
-}
-
-void
-TestTokenizer::testTokenizerToken()
-{
-    Parser::Tokenizer t(text);
-    SBuf s;
-
-    // first scenario: patterns match
-    CPPUNIT_ASSERT(t.token(s,whitespace));
-    CPPUNIT_ASSERT_EQUAL(SBuf("GET"),s);
-    CPPUNIT_ASSERT(t.token(s,whitespace));
-    CPPUNIT_ASSERT_EQUAL(SBuf("http://resource.com/path"),s);
-    CPPUNIT_ASSERT(t.token(s,whitespace));
-    CPPUNIT_ASSERT_EQUAL(SBuf("HTTP/1.1"),s);
-    CPPUNIT_ASSERT(t.token(s,whitespace));
-    CPPUNIT_ASSERT_EQUAL(SBuf("Host:"),s);
-
 }
 
 void

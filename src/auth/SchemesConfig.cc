@@ -6,6 +6,8 @@
  * Please see the COPYING and CONTRIBUTORS files for details.
  */
 
+/* DEBUG: section 28    Access Control */
+
 #include "squid.h"
 #include "auth/Config.h"
 #include "fatal.h"
@@ -27,17 +29,24 @@ addUnique(const SBuf &scheme, std::vector<SBuf> &vec)
 void
 Auth::SchemesConfig::expand()
 {
-    static const CharacterSet delimiters("delimiters", ",");
-    static const CharacterSet quotedDelimiters("quotedDelimiters", ", ");
-    const CharacterSet *resultDelimiters = quoted ? &quotedDelimiters : &delimiters;
     std::vector<SBuf> expanded;
     Parser::Tokenizer t(schemes);
     SBuf scheme;
-    while (t.token(scheme, *resultDelimiters))
-        addUnique(scheme, expanded);
+
+    // comma separated list of HTTP Authentication schemes
+    do {
+        if (quoted)
+            t.skipAll(CharacterSet::SP);
+        if (t.prefix(scheme, CharacterSet::TCHAR)) {
+            addUnique(scheme, expanded);
+            if (quoted)
+                t.skipAll(CharacterSet::SP);
+        }
+    } while (t.skip(','));
     t.skipAllTrailing(CharacterSet::SP + CharacterSet::HTAB);
-    if (!t.remaining().isEmpty())
-        addUnique(t.remaining(), expanded);
+    if (!t.atEnd()) {
+        debugs(28, DBG_IMPORTANT, "ERROR: unknown Authentication scheme(s): " << t.remaining());
+    }
 
     authConfigs.clear();
     transform(expanded.begin(), expanded.end(),
