@@ -622,6 +622,8 @@ Configuration::Parse()
 
     defaults_postscriptum();
 
+    ConfigParser::SetCfgLine(nullptr); // release the last directive's tokens
+
     if (unrecognizedDirectives)
         throw TextException(ToSBuf("Found ", unrecognizedDirectives, " unrecognized directive(s)"), Here());
 
