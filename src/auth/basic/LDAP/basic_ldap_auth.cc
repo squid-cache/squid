@@ -721,7 +721,7 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
         entry = ldap_first_entry(search_ld, res);
         if (!entry) {
             debug("Ldap search returned nothing\n");
-            rc = LDAP_NO_SUCH_OBJECT;
+            rc = LDAP_INVALID_CREDENTIALS;
             goto search_done;
         }
         userdn = ldap_get_dn(search_ld, entry);

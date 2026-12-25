@@ -76,7 +76,7 @@ ldap_get_option(LDAP *ld, int option, void *outvalue)
 {
     /* The real library fails on a NULL handle WITHOUT setting the output
      * value; the pre-fix helper relied on that and printed "BH Success"
-     * for every failure. Replicate it or these tests lose their teeth.
+     * for every failure. The stub must replicate that behavior.
      */
     if (ld == nullptr)
         return LDAP_PARAM_ERROR;
@@ -112,15 +112,15 @@ ldap_unbind_s(LDAP *)
     return LDAP_SUCCESS;
 }
 
-/* The search-path operations are never exercised by these tests; they only
- * need to exist for linking (checkLDAP()'s searchfilter branch uses them). */
+/* The missing-user test exercises the empty-result search path; the rest
+ * of the search stubs only need to exist for linking. */
 
 int
 ldap_search_s(LDAP *, LDAP_CONST char *, int, LDAP_CONST char *,
               char **, int, LDAPMessage **res)
 {
     *res = nullptr;
-    return LDAP_OPERATIONS_ERROR;
+    return LDAP_SUCCESS;
 }
 
 LDAPMessage *
@@ -154,6 +154,7 @@ class TestBasicLdapAuth : public CPPUNIT_NS::TestFixture
     CPPUNIT_TEST(testMainEmitsBhForInfraError);
     CPPUNIT_TEST(testMainEmitsErrForCompareFalse);
     CPPUNIT_TEST(testMainEmitsOkForCompareTrue);
+    CPPUNIT_TEST(testMainEmitsErrForMissingUser);
     CPPUNIT_TEST_SUITE_END();
 
 public:
@@ -163,6 +164,7 @@ public:
     void testMainEmitsBhForInfraError();
     void testMainEmitsErrForCompareFalse();
     void testMainEmitsOkForCompareTrue();
+    void testMainEmitsErrForMissingUser();
 
 private:
     static std::string runHelperMain(const int bindResult, const std::string &credentials,
@@ -175,6 +177,7 @@ void
 TestBasicLdapAuth::setUp()
 {
     passwdattr = nullptr;
+    searchfilter = nullptr;
 }
 
 std::string
@@ -260,6 +263,15 @@ TestBasicLdapAuth::testMainEmitsOkForCompareTrue()
     passwdattr = "userPassword";
     const auto output = runHelperMain(LDAP_SUCCESS, "tester pass\n", LDAP_COMPARE_TRUE);
     CPPUNIT_ASSERT(output.substr(0, 2) == "OK");
+}
+
+void
+TestBasicLdapAuth::testMainEmitsErrForMissingUser()
+{
+    searchfilter = "(uid=%s)";
+    const auto output = runHelperMain(LDAP_SUCCESS, "tester pass\n");
+    CPPUNIT_ASSERT(output.substr(0, 4) == "ERR ");
+    CPPUNIT_ASSERT(output.find("Invalid credentials") != std::string::npos);
 }
 
 int
