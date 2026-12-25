@@ -1266,11 +1266,18 @@ wccp2HandleUdp(int sock, void *)
 
             switch (ntohs(itemHeader->type)) {
 
-            case WCCP2_SECURITY_INFO:
+            case WCCP2_SECURITY_INFO: {
                 Must3(!security_info, "duplicate security definition", Here());
                 SetField(security_info, itemHeader, itemHeader, itemSize,
                          "security definition truncated");
+                // wccp2_check_security() reads and clears the MD5 digest
+                if (ntohl(security_info->security_option) == WCCP2_MD5_SECURITY) {
+                    wccp2_security_md5_t *md5Info = nullptr;
+                    SetField(md5Info, itemHeader, itemHeader, itemSize,
+                             "MD5 security definition truncated");
+                }
                 break;
+            }
 
             case WCCP2_SERVICE_INFO:
                 Must3(!service_info, "duplicate service_info definition", Here());
