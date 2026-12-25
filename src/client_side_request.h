@@ -18,6 +18,8 @@
 #include "LogTags.h"
 #include "Store.h"
 
+#include <optional>
+
 #if USE_ADAPTATION
 #include "adaptation/forward.h"
 #include "adaptation/Initiator.h"
@@ -93,7 +95,7 @@ public:
     /// the processing tags associated with this request transaction.
     const LogTags &loggingTags() const { return al->cache.code; }
 
-    int64_t mRangeCLen() const;
+    std::optional<int64_t> mRangeCLen() const;
 
     void doCallouts();
 
@@ -113,8 +115,9 @@ public:
 
     /// Prepares to satisfy a Range request with a generated HTTP 206 response.
     /// Initializes range_iter state to allow raw range_iter access.
-    /// \returns Content-Length value for the future response; never negative
-    int64_t prepPartialResponseGeneration();
+    /// \returns Content-Length value for the future response (never negative)
+    /// or nothing when that value does not fit int64_t
+    std::optional<int64_t> prepPartialResponseGeneration();
 
     /// Build an error reply. For use with the callouts.
     void calloutsError(const err_type, const ErrorDetail::Pointer &);
