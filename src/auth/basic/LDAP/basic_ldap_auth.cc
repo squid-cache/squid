@@ -764,6 +764,7 @@ search_done:
         case LDAP_COMPARE_TRUE:
             rc = LDAP_SUCCESS;
             break;
+        case LDAP_SUCCESS: // paranoid; this should not really happen
         case LDAP_COMPARE_FALSE:
             rc = LDAP_INVALID_CREDENTIALS;
             break;
