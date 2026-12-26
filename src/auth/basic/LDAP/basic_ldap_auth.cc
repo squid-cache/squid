@@ -602,8 +602,9 @@ main(int argc, char **argv)
 recover:
         if (ld == nullptr && persistent)
             ld = open_ldap_connection(ldapServer, port);
-        if (checkLDAP(ld, user, passwd, ldapServer, port) != 0) {
-            const auto e = squid_ldap_errno(ld);
+
+        const auto e = checkLDAP(ld, user, passwd, ldapServer, port);
+        if (e != LDAP_SUCCESS) {
             if (tryagain && e != LDAP_INVALID_CREDENTIALS) {
                 tryagain = 0;
                 ldap_unbind(ld);
@@ -660,13 +661,13 @@ ldap_escape_value(char *escaped, int size, const char *src)
 }
 
 /* Check the userid & password.
- * Return 0 on success, 1 on failure
+ * Returns LDAP_SUCCESS, or the LDAP result code of the failed operation.
  */
 static int
 checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const char *ldapServer, int port)
 {
     char dn[1024];
-    int ret = 0;
+    int rc = LDAP_SUCCESS;
     LDAP *bind_ld = nullptr;
 
     if (!*password) {
@@ -674,7 +675,7 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
          * and always granted access
          */
         debug("Blank password given\n");
-        return 1;
+        return LDAP_INVALID_CREDENTIALS;
     }
     if (searchfilter) {
         char filter[16384];
@@ -683,7 +684,6 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
         LDAPMessage *entry;
         char *searchattr[] = {(char *)LDAP_NO_ATTRS, nullptr};
         char *userdn;
-        int rc;
         LDAP *search_ld = persistent_ld;
 
         if (!search_ld)
@@ -694,7 +694,6 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
             rc = ldap_simple_bind_s(search_ld, binddn, bindpasswd);
             if (rc != LDAP_SUCCESS) {
                 fprintf(stderr, PROGRAM_NAME ": WARNING, could not bind to binddn '%s'\n", ldap_err2string(rc));
-                ret = 1;
                 goto search_done;
             }
         }
@@ -707,6 +706,7 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
                  * are disabled.
                  */
                 debug("noreferrals && rc == LDAP_PARTIAL_RESULTS\n");
+                rc = LDAP_SUCCESS;
             } else {
                 fprintf(stderr, PROGRAM_NAME ": WARNING, LDAP search error '%s'\n", ldap_err2string(rc));
 #if defined(NETSCAPE_SSL)
@@ -715,26 +715,25 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
                     fprintf(stderr, PROGRAM_NAME ": WARNING, SSL error %d (%s)\n", sslerr, ldapssl_err2string(sslerr));
                 }
 #endif
-                ret = 1;
                 goto search_done;
             }
         }
         entry = ldap_first_entry(search_ld, res);
         if (!entry) {
             debug("Ldap search returned nothing\n");
-            ret = 1;
+            rc = LDAP_INVALID_CREDENTIALS;
             goto search_done;
         }
         userdn = ldap_get_dn(search_ld, entry);
         if (!userdn) {
             fprintf(stderr, PROGRAM_NAME ": ERROR, could not get user DN for '%s'\n", userid);
-            ret = 1;
+            rc = LDAP_OPERATIONS_ERROR;
             goto search_done;
         }
         snprintf(dn, sizeof(dn), "%s", userdn);
         squid_ldap_memfree(userdn);
 
-        if (ret == 0 && (!binddn || !bind_once || passwdattr)) {
+        if (rc == LDAP_SUCCESS && (!binddn || !bind_once || passwdattr)) {
             /* Reuse the search connection for comparing the user password attribute */
             bind_ld = search_ld;
             search_ld = nullptr;
@@ -748,8 +747,8 @@ search_done:
             ldap_unbind(search_ld);
             search_ld = nullptr;
         }
-        if (ret != 0)
-            return ret;
+        if (rc != LDAP_SUCCESS)
+            return rc;
     } else {
         snprintf(dn, sizeof(dn), "%s=%s,%s", userattr, userid, basedn);
     }
@@ -760,16 +759,26 @@ search_done:
     if (!bind_ld)
         bind_ld = open_ldap_connection(ldapServer, port);
     if (passwdattr) {
-        if (ldap_compare_s(bind_ld, dn, passwdattr, password) != LDAP_COMPARE_TRUE) {
-            ret = 1;
+        rc = ldap_compare_s(bind_ld, dn, passwdattr, password);
+        switch (rc) {
+        case LDAP_COMPARE_TRUE:
+            rc = LDAP_SUCCESS;
+            break;
+        case LDAP_SUCCESS: // paranoid; this should not really happen
+        case LDAP_COMPARE_FALSE:
+            rc = LDAP_INVALID_CREDENTIALS;
+            break;
+        default:
+            break;
         }
-    } else if (ldap_simple_bind_s(bind_ld, dn, password) != LDAP_SUCCESS)
-        ret = 1;
+    } else {
+        rc = ldap_simple_bind_s(bind_ld, dn, password);
+    }
     if (bind_ld != persistent_ld) {
         ldap_unbind(bind_ld);
         bind_ld = nullptr;
     }
-    return ret;
+    return rc;
 }
 
 int
