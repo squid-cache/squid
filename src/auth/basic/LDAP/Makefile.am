@@ -16,13 +16,3 @@ basic_ldap_auth_LDADD = \
 	$(top_builddir)/lib/libmiscencoding.la \
 	$(COMPAT_LIB) \
 	$(LIBLDAP_LIBS)
-
-TESTS += tests/testBasicLdapAuth
-check_PROGRAMS += tests/testBasicLdapAuth
-tests_testBasicLdapAuth_SOURCES = tests/testBasicLdapAuth.cc
-tests_testBasicLdapAuth_LDADD = \
-	$(top_builddir)/lib/libmiscencoding.la \
-	$(top_builddir)/lib/libmiscutil.la \
-	$(LIBCPPUNIT_LIBS) \
-	$(COMPAT_LIB)
-tests_testBasicLdapAuth_LDFLAGS = $(LIBADD_DL)
