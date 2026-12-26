@@ -2701,9 +2701,16 @@ DOC_START
 
 	Other http_port modes and options that are not specific to HTTP and
 	HTTPS may also work.
-	Among the options that are not available for ftp_port:
+	The following http_port modes and options are not supported on ftp_port:
+	- ssl-bump, generate-host-certificates, and dynamic_cert_mem_cache_size
 	- require-proxy-header
-	- ssl-bump
+	- accel (and its deprecated alias vhost), defaultsite=, no-vhost,
+	  vport[=NN], and allow-direct
+	- act-as-origin
+	- TLS/SSL options
+
+	Some of these settings may be accepted by the configuration parser
+	but have no actual effect on FTP.
 DOC_END
 
 NAME: tcp_outgoing_tos tcp_outgoing_ds tcp_outgoing_dscp
