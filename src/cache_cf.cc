@@ -3286,7 +3286,7 @@ dump_memcachemode(StoreEntry * entry, const char *name, SquidConfig &)
     else if (Config.onoff.memory_cache_first && !Config.onoff.memory_cache_disk)
         storeAppendPrintf(entry, "network");
     else if (!Config.onoff.memory_cache_first && !Config.onoff.memory_cache_disk)
-        storeAppendPrintf(entry, "none");
+        storeAppendPrintf(entry, "never");
     storeAppendPrintf(entry, "\n");
 }
 
