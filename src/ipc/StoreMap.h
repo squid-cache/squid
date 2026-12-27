@@ -113,6 +113,12 @@ public:
     /// where the updated chain prefix containing metadata/headers ends [update]
     /// if unset, this anchor points to a chain that was never updated
     std::atomic<StoreMapSliceId> splicingPoint;
+
+    /// the fresh anchor that StoreMap::closeForUpdating() keeps locked on
+    /// behalf of our readers (who may still use the chain suffix spliced into
+    /// the fresh chain) until StoreMap::freeChain() frees this anchor [update]
+    /// if unset, this anchor does not keep another anchor locked
+    std::atomic<sfileno> freshFileNo;
 };
 
 /// an array of shareable Items
@@ -308,7 +314,8 @@ public:
     const Anchor *openForReading(const cache_key *const key, sfileno &fileno);
     /// opens entry (identified by sfileno) for reading, increments read level
     const Anchor *openForReadingAt(const sfileno, const cache_key *const);
-    /// closes open entry after reading, decrements read level
+    /// closes open entry after reading, decrements read level;
+    /// also frees an unlocked stale entry left by closeForUpdating()
     void closeForReading(const sfileno fileno);
     /// same as closeForReading() but also frees the entry if it is unlocked
     void closeForReadingAndFreeIdle(const sfileno fileno);

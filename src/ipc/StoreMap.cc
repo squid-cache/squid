@@ -376,6 +376,7 @@ Ipc::StoreMap::freeChain(const sfileno fileno, Anchor &inode, const bool keepLoc
 {
     debugs(54, 7, "freeing entry " << fileno <<
            " in " << path);
+    const sfileno freshFileNo = inode.freshFileNo; // before rewind() resets it
     if (!inode.empty())
         freeChainAt(inode.start, inode.splicingPoint);
     inode.rewind();
@@ -384,6 +385,13 @@ Ipc::StoreMap::freeChain(const sfileno fileno, Anchor &inode, const bool keepLoc
         inode.lock.unlockExclusive();
     --anchors->count;
     debugs(54, 5, "freed entry " << fileno << " in " << path);
+
+    // A freed stale anchor has no readers that could use the chain suffix of
+    // its fresh anchor. Release the lock that closeForUpdating() left behind.
+    if (freshFileNo >= 0) {
+        anchorAt(freshFileNo).lock.unlockHeaders();
+        debugs(54, 5, "unlocked fresh entry " << freshFileNo << " in " << path);
+    }
 }
 
 /// unconditionally frees an already locked chain of slots; no anchor maintenance
@@ -498,6 +506,14 @@ Ipc::StoreMap::closeForReading(const sfileno fileno)
 {
     Anchor &s = anchorAt(fileno);
     assert(s.reading());
+
+    // A stale anchor keeps its fresh anchor locked. Do not wait for others to
+    // free a stale anchor that nobody can open and that nobody else is reading.
+    if (s.freshFileNo >= 0) {
+        closeForReadingAndFreeIdle(fileno);
+        return;
+    }
+
     s.lock.unlockShared();
     debugs(54, 5, "closed entry " << fileno << " for reading " << path);
 }
@@ -628,6 +644,14 @@ Ipc::StoreMap::closeForUpdating(Update &update)
         Must(freshSplicingSlice.next == suffixStart);
     // either way, fresh chain uses the stale chain suffix now
 
+    // Stale anchor readers (if any) continue to use that suffix. We keep the
+    // fresh anchor/chain locked on their behalf: A shared lock prevents freeing
+    // the suffix. A headers lock prevents another update that would give the
+    // suffix to yet another anchor. Nobody else has locked our fresh headers
+    // because we still have an exclusive lock.
+    const auto alreadyUpdating = update.fresh.anchor->lock.updating.test_and_set(std::memory_order_acquire);
+    assert(!alreadyUpdating);
+
     // make the fresh anchor/chain readable for everybody
     update.fresh.anchor->lock.switchExclusiveToShared();
     // but the fresh anchor is still invisible to anybody but us
@@ -659,15 +683,17 @@ Ipc::StoreMap::closeForUpdating(Update &update)
     // preventing its premature reuse by others.
     relocate(update.fresh.name, update.stale.fileNo);
 
+    // from now on, the stale anchor owns our fresh anchor lock
+    update.stale.anchor->freshFileNo = update.fresh.fileNo;
+
     const Update updateSaved = update; // for post-close debugging below
 
     /* unlock the stale anchor/chain */
     update.stale.anchor->lock.unlockHeaders();
-    closeForReading(update.stale.fileNo);
+    closeForReading(update.stale.fileNo); // frees the anchor if nobody reads it
     update.stale = Update::Edition();
 
-    // finally, unlock the fresh entry
-    closeForReading(update.fresh.fileNo);
+    // freeChain() unlocks the fresh anchor when freeing the stale one
     update.fresh = Update::Edition();
 
     debugs(54, 5, "closed entry " << updateSaved.stale.fileNo << " of " << *updateSaved.entry <<
@@ -936,7 +962,7 @@ Ipc::StoreMap::sliceAt(const SliceId sliceId) const
 
 /* Ipc::StoreMapAnchor */
 
-Ipc::StoreMapAnchor::StoreMapAnchor(): start(0), splicingPoint(-1)
+Ipc::StoreMapAnchor::StoreMapAnchor(): start(0), splicingPoint(-1), freshFileNo(-1)
 {
     // keep in sync with rewind()
 }
@@ -1005,6 +1031,7 @@ Ipc::StoreMapAnchor::rewind()
     assert(writing());
     start = 0;
     splicingPoint = -1;
+    freshFileNo = -1;
     memset(&key, 0, sizeof(key));
     basics.clear();
     waitingToBeFreed = false;
