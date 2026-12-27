@@ -9,6 +9,7 @@
 /* DEBUG: section 35    FQDN Cache */
 
 #include "squid.h"
+#include "base/CharacterSet.h"
 #include "cbdata.h"
 #include "dns/forward.h"
 #include "dns/LookupDetails.h"
@@ -17,6 +18,7 @@
 #include "fqdncache.h"
 #include "helper.h"
 #include "mgr/Registration.h"
+#include "sbuf/SBuf.h"
 #include "snmp_agent.h"
 #include "SquidConfig.h"
 #include "StatCounters.h"
@@ -346,7 +348,14 @@ fqdncacheParse(fqdncache_entry *f, const rfc1035_rr * answers, int nr, const cha
                 continue;
             }
 
-            if (strchr(answers[k].rdata, ' ')) {
+            // The name we store here is later used as a host name: in ACLs,
+            // logs, helper requests, and generated header fields. A DNS
+            // label may contain any octet (RFC 2181 Section 11), including
+            // whitespace and control characters. We accept letters, digits,
+            // hyphens, dots, and (for compatibility with some deployed
+            // names) underscores. We ignore records with other names.
+            static const auto hostNameChars = CharacterSet("PTR-host-name", "-._") + CharacterSet::ALPHA + CharacterSet::DIGIT;
+            if (SBuf(answers[k].rdata).findFirstNotOf(hostNameChars) != SBuf::npos) {
                 debugs(35, 2, "fqdncacheParse: invalid PTR record '" << answers[k].rdata << "' for '" << name << "'");
                 continue;
             }
