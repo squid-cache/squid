@@ -64,6 +64,15 @@ Auth::Digest::UserRequest::credentialsStr()
     return realm;
 }
 
+bool
+Auth::Digest::UserRequest::authenticated() const
+{
+    // All concurrent requests of a user share one Auth::User state. Another
+    // request may have set that state to Auth::Ok while we were waiting for
+    // the helper.
+    return flags.response_verified && Auth::UserRequest::authenticated();
+}
+
 /** log a digest user in
  */
 void
@@ -174,6 +183,7 @@ Auth::Digest::UserRequest::authenticate(HttpRequest * request, ConnStateData *, 
     }
 
     auth_user->credentials(Auth::Ok);
+    digest_request->flags.response_verified = true;
 
     /* password was checked and did match */
     debugs(29, 4, "user '" << auth_user->username() << "' validated OK");

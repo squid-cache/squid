@@ -34,6 +34,7 @@ public:
     UserRequest();
     ~UserRequest() override;
 
+    bool authenticated() const override;
     void authenticate(HttpRequest * request, ConnStateData * conn, Http::HdrType type) override;
     Direction module_direction() override;
     void addAuthenticationInfoHeader(HttpReply * rep, int accel) override;
@@ -59,6 +60,8 @@ public:
         bool authinfo_sent;
         bool invalid_password;
         bool helper_queried;
+        /// authenticate() has accepted the response of this request
+        bool response_verified;
     } flags;
     digest_nonce_h *nonce;
 
