@@ -102,6 +102,8 @@
 
 #include <cctype>
 #include <cstring>
+#include <memory>
+#include <utility>
 
 #if _SQUID_WINDOWS_ && !_SQUID_CYGWIN_
 #define snprintf _snprintf
@@ -660,6 +662,23 @@ ldap_escape_value(char *escaped, int size, const char *src)
     return n;
 }
 
+using LdapMessage_Pointer = std::unique_ptr<LDAPMessage, decltype(&ldap_msgfree)>;
+using LdapString_Pointer  = std::unique_ptr<char, decltype(&squid_ldap_memfree)>;
+
+/* Unbinds owned LDAP connections; connections borrowed from the caller
+ * (persistent) are left open.
+ */
+struct LdapCloser
+{
+    void operator()(LDAP *ldap) const {
+        if (ldap && ldap != persistent)
+            ldap_unbind(ldap);
+    }
+    LDAP *persistent;
+};
+
+using LdapConnection_Pointer = std::unique_ptr<LDAP, LdapCloser>;
+
 /* Check the userid & password.
  * Returns LDAP_SUCCESS, or the LDAP result code of the failed operation.
  */
@@ -667,8 +686,9 @@ static int
 checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const char *ldapServer, int port)
 {
     char dn[1024];
-    int rc = LDAP_SUCCESS;
-    LDAP *bind_ld = nullptr;
+
+    const auto ldap_closer = LdapCloser{persistent_ld};
+    LdapConnection_Pointer bind_ld{nullptr, ldap_closer};
 
     if (!*password) {
         /* LDAP can't bind with a blank password. Seen as "anonymous"
@@ -683,23 +703,23 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
         LDAPMessage *res = nullptr;
         LDAPMessage *entry;
         char *searchattr[] = {(char *)LDAP_NO_ATTRS, nullptr};
-        char *userdn;
-        LDAP *search_ld = persistent_ld;
 
-        if (!search_ld)
-            search_ld = open_ldap_connection(ldapServer, port);
+        LdapConnection_Pointer search_ld{persistent_ld ? persistent_ld : open_ldap_connection(ldapServer, port), ldap_closer};
 
         ldap_escape_value(escaped_login, sizeof(escaped_login), userid);
         if (binddn) {
-            rc = ldap_simple_bind_s(search_ld, binddn, bindpasswd);
+            int rc = ldap_simple_bind_s(search_ld.get(), binddn, bindpasswd);
             if (rc != LDAP_SUCCESS) {
                 fprintf(stderr, PROGRAM_NAME ": WARNING, could not bind to binddn '%s'\n", ldap_err2string(rc));
-                goto search_done;
+                return rc;
             }
         }
+
         snprintf(filter, sizeof(filter), searchfilter, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login, escaped_login);
         debug("user filter '%s', searchbase '%s'\n", filter, basedn);
-        rc = ldap_search_s(search_ld, basedn, searchscope, filter, searchattr, 1, &res);
+        int rc = ldap_search_s(search_ld.get(), basedn, searchscope, filter, searchattr, 1, &res);
+        LdapMessage_Pointer search_res{res, ldap_msgfree};
+
         if (rc != LDAP_SUCCESS) {
             if (noreferrals && rc == LDAP_PARTIAL_RESULTS) {
                 /* Everything is fine. This is expected when referrals
@@ -715,70 +735,50 @@ checkLDAP(LDAP * persistent_ld, const char *userid, const char *password, const 
                     fprintf(stderr, PROGRAM_NAME ": WARNING, SSL error %d (%s)\n", sslerr, ldapssl_err2string(sslerr));
                 }
 #endif
-                goto search_done;
+                return rc;
             }
         }
-        entry = ldap_first_entry(search_ld, res);
+
+        entry = ldap_first_entry(search_ld.get(), search_res.get());
         if (!entry) {
             debug("Ldap search returned nothing\n");
-            rc = LDAP_INVALID_CREDENTIALS;
-            goto search_done;
+            return LDAP_INVALID_CREDENTIALS;
         }
-        userdn = ldap_get_dn(search_ld, entry);
+
+        LdapString_Pointer userdn{ldap_get_dn(search_ld.get(), entry), squid_ldap_memfree};
         if (!userdn) {
             fprintf(stderr, PROGRAM_NAME ": ERROR, could not get user DN for '%s'\n", userid);
-            rc = LDAP_OPERATIONS_ERROR;
-            goto search_done;
+            return LDAP_OPERATIONS_ERROR;
         }
-        snprintf(dn, sizeof(dn), "%s", userdn);
-        squid_ldap_memfree(userdn);
+        snprintf(dn, sizeof(dn), "%s", userdn.get());
 
-        if (rc == LDAP_SUCCESS && (!binddn || !bind_once || passwdattr)) {
+        if (!binddn || !bind_once || passwdattr) {
             /* Reuse the search connection for comparing the user password attribute */
-            bind_ld = search_ld;
-            search_ld = nullptr;
+            bind_ld = std::move(search_ld);
         }
-search_done:
-        if (res) {
-            ldap_msgfree(res);
-            res = nullptr;
-        }
-        if (search_ld && search_ld != persistent_ld) {
-            ldap_unbind(search_ld);
-            search_ld = nullptr;
-        }
-        if (rc != LDAP_SUCCESS)
-            return rc;
     } else {
         snprintf(dn, sizeof(dn), "%s=%s,%s", userattr, userid, basedn);
     }
 
     debug("attempting to authenticate user '%s'\n", dn);
     if (!bind_ld && !bind_once)
-        bind_ld = persistent_ld;
+        bind_ld.reset(persistent_ld);
     if (!bind_ld)
-        bind_ld = open_ldap_connection(ldapServer, port);
+        bind_ld.reset(open_ldap_connection(ldapServer, port));
     if (passwdattr) {
-        rc = ldap_compare_s(bind_ld, dn, passwdattr, password);
+        int rc = ldap_compare_s(bind_ld.get(), dn, passwdattr, password);
         switch (rc) {
         case LDAP_COMPARE_TRUE:
-            rc = LDAP_SUCCESS;
-            break;
+            return LDAP_SUCCESS;
         case LDAP_SUCCESS: // paranoid; this should not really happen
         case LDAP_COMPARE_FALSE:
-            rc = LDAP_INVALID_CREDENTIALS;
-            break;
+            return LDAP_INVALID_CREDENTIALS;
         default:
-            break;
+            return rc;
         }
-    } else {
-        rc = ldap_simple_bind_s(bind_ld, dn, password);
     }
-    if (bind_ld != persistent_ld) {
-        ldap_unbind(bind_ld);
-        bind_ld = nullptr;
-    }
-    return rc;
+
+    return ldap_simple_bind_s(bind_ld.get(), dn, password);
 }
 
 int
