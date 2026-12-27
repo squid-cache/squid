@@ -215,6 +215,9 @@ private:
     /// XXX: An old hack for FTP servers like ftp.netscape.com that may not
     /// respond to PASV. Use faster connect timeout instead of read timeout.
     bool shortenReadTimeout;
+
+    /// whether Comm is still writing ctrl.last_command to the FTP server
+    bool writingCommand = false;
 };
 
 } // namespace Ftp

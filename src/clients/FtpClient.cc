@@ -460,6 +460,15 @@ Ftp::Client::handleControlReply()
     assert(ctrl.replycode >= 0); // FTP status code (from the last line)
     assert(ctrl.last_reply); // FTP reason (from the last line)
 
+    if (writingCommand) {
+        // The server cannot be answering a command that it has not received.
+        // We must not send another command or stop using ctrl.conn while
+        // Comm is still writing ctrl.last_command.
+        debugs(9, 2, "ERROR: FTP server replied before receiving the whole command");
+        failed(ERR_FTP_FAILURE, 0);
+        return;
+    }
+
     if (ctrl.offset == bytes_used) {
         /* used it all up */
         ctrl.offset = 0;
@@ -884,6 +893,7 @@ Ftp::Client::writeCommand(const char *buf)
     AsyncCall::Pointer call = JobCallback(9, 5, Dialer, this,
                                           Ftp::Client::writeCommandCallback);
     Comm::Write(ctrl.conn, ctrl.last_command, strlen(ctrl.last_command), call, nullptr);
+    writingCommand = true;
 
     scheduleReadControlReply(0);
 }
@@ -893,6 +903,7 @@ Ftp::Client::writeCommandCallback(const CommIoCbParams &io)
 {
 
     debugs(9, 5, "wrote " << io.size << " bytes");
+    writingCommand = false;
 
     if (io.size > 0) {
         fd_bytes(io.fd, io.size, IoDirection::Write);
