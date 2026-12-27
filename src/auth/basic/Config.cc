@@ -258,16 +258,23 @@ Auth::Basic::Config::decode(char const *proxy_auth, const HttpRequest *request, 
     }
 
     /* now lookup and see if we have a matching auth_user structure in memory. */
-    Auth::User::Pointer auth_user;
+    Auth::User::Pointer auth_user = Auth::Basic::User::Cache()->lookup(lb->userKey());
+    const auto basic_auth = dynamic_cast<Auth::Basic::User *>(auth_user.getRaw());
 
-    if (!(auth_user = Auth::Basic::User::Cache()->lookup(lb->userKey()))) {
-        /* the user doesn't exist in the username cache yet */
+    if (!basic_auth || strcmp(basic_auth->passwd, local_basic->passwd) != 0) {
+        /* the username cache does not have these credentials yet */
         /* save the credentials */
         debugs(29, 9, "Creating new user '" << lb->username() << "'");
         /* set the auth_user type */
         lb->auth_type = Auth::AUTH_BASIC;
         /* current time for timeouts */
         lb->expiretime = current_time.tv_sec;
+
+        // A cached user with another password keeps its validation state
+        // and the requests waiting for that validation. Those requests did
+        // not present our password.
+        if (basic_auth)
+            lb->takeIpsFrom(*basic_auth);
 
         /* this basic_user struct is the 'lucky one' to get added to the username cache */
         /* the requests after this link to the basic_user */
@@ -277,11 +284,8 @@ Auth::Basic::Config::decode(char const *proxy_auth, const HttpRequest *request, 
         auth_user = lb;
         assert(auth_user != nullptr);
     } else {
-        /* replace the current cached password with the new one */
-        Auth::Basic::User *basic_auth = dynamic_cast<Auth::Basic::User *>(auth_user.getRaw());
-        assert(basic_auth);
+        /* share the validation state of the same credentials */
         basic_auth->updateCached(local_basic);
-        auth_user = basic_auth;
     }
 
     /* link the request to the in-cache user */

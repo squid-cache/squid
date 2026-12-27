@@ -75,6 +75,8 @@ public:
     void clearIp();
     void removeIp(Ip::Address);
     void addIp(Ip::Address);
+    /// Moves the list of IPs using the username from the given user to us.
+    void takeIpsFrom(User &);
 
     /// add the Auth::User to the protocol-specific username cache.
     virtual void addToNameCache() = 0;

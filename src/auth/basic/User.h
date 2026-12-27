@@ -34,7 +34,8 @@ public:
     bool authenticated() const;
     bool valid() const;
 
-    /** Update the cached password for a username. */
+    /// Prepares cached credentials for a new request with the same
+    /// username and password.
     void updateCached(User *from);
     int32_t ttl() const override;
 
