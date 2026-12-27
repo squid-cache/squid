@@ -134,6 +134,15 @@ getStringPrefix(const char *str, size_t sz)
     return buf;
 }
 
+/// Reports message bytes in a parsing warning. The sender controls those bytes,
+/// including any line terminators among them. Thus, we print them only when
+/// the section debugging level exceeds DBG_IMPORTANT.
+static Raw
+WarningDetails(const char * const label, const char * const data, const size_t size)
+{
+    return Raw(label, data, size).minLevel(2);
+}
+
 void
 httpHeaderInitModule(void)
 {
@@ -491,8 +500,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
 
     char *nulpos;
     if ((nulpos = (char*)memchr(header_start, '\0', hdrLen))) {
-        debugs(55, DBG_IMPORTANT, "WARNING: HTTP header contains NULL characters {" <<
-               getStringPrefix(header_start, nulpos-header_start) << "}\nNULL\n{" << getStringPrefix(nulpos+1, hdrLen-(nulpos-header_start)-1));
+        debugs(55, DBG_IMPORTANT, "WARNING: HTTP header contains NULL characters after" <<
+               WarningDetails("header prefix", header_start, nulpos-header_start));
         clean();
         return 0;
     }
@@ -531,8 +540,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
                     }
                     if (cr_only) {
                         debugs(55, DBG_IMPORTANT, "SECURITY WARNING: Rejecting HTTP request with a CR+ "
-                               "header field to prevent request smuggling attacks: {" <<
-                               getStringPrefix(header_start, hdrLen) << "}");
+                               "header field to prevent request smuggling attacks:" <<
+                               WarningDetails("header", header_start, hdrLen));
                         clean();
                         return 0;
                     }
@@ -542,8 +551,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
             /* Barf on stray CR characters */
             if (memchr(this_line, '\r', field_end - this_line)) {
                 hasBareCr = "bare CR";
-                debugs(55, warnOnError, "WARNING: suspicious CR characters in HTTP header {" <<
-                       getStringPrefix(field_start, field_end-field_start) << "}");
+                debugs(55, warnOnError, "WARNING: suspicious CR characters in HTTP header" <<
+                       WarningDetails("field", field_start, field_end-field_start));
 
                 if (Config.onoff.relaxed_header_parser) {
                     char *p = (char *) this_line;   /* XXX Warning! This destroys original header content and violates specifications somewhat */
@@ -559,8 +568,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
             }
 
             if (this_line + 1 == field_end && this_line > field_start) {
-                debugs(55, warnOnError, "WARNING: Blank continuation line in HTTP header {" <<
-                       getStringPrefix(header_start, hdrLen) << "}");
+                debugs(55, warnOnError, "WARNING: Blank continuation line in HTTP" <<
+                       WarningDetails("header", header_start, hdrLen));
                 clean();
                 return 0;
             }
@@ -568,8 +577,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
 
         if (field_start == field_end) {
             if (field_ptr < header_end) {
-                debugs(55, warnOnError, "WARNING: unparsable HTTP header field near {" <<
-                       getStringPrefix(field_start, hdrLen-(field_start-header_start)) << "}");
+                debugs(55, warnOnError, "WARNING: unparsable HTTP header field near" <<
+                       WarningDetails("header suffix", field_start, hdrLen-(field_start-header_start)));
                 clean();
                 return 0;
             }
@@ -579,9 +588,9 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
 
         const auto e = HttpHeaderEntry::parse(field_start, field_end, owner);
         if (!e) {
-            debugs(55, warnOnError, "WARNING: unparsable HTTP header field {" <<
-                   getStringPrefix(field_start, field_end-field_start) << "}");
-            debugs(55, warnOnError, " in {" << getStringPrefix(header_start, hdrLen) << "}");
+            debugs(55, warnOnError, "WARNING: unparsable HTTP header" <<
+                   WarningDetails("field", field_start, field_end-field_start) <<
+                   " in" << WarningDetails("header", header_start, hdrLen));
 
             clean();
             return 0;
@@ -591,7 +600,8 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
             const auto framingHeader = (e->id == Http::HdrType::CONTENT_LENGTH || e->id == Http::HdrType::TRANSFER_ENCODING);
             if (framingHeader) {
                 if (!hasBareCr) // already warned about bare CRs
-                    debugs(55, warnOnError, "WARNING: obs-fold in framing-sensitive " << e->name << ": " << e->value);
+                    debugs(55, warnOnError, "WARNING: obs-fold in framing-sensitive " << e->name <<
+                           WarningDetails("value", e->value.rawBuf(), e->value.size()));
                 delete e;
                 clean();
                 return 0;
@@ -614,7 +624,7 @@ HttpHeader::parse(const char *header_start, size_t hdrLen, Http::ContentLengthIn
     if (clen.headerWideProblem) {
         debugs(55, warnOnError, "WARNING: " << clen.headerWideProblem <<
                " Content-Length field values in" <<
-               Raw("header", header_start, hdrLen));
+               WarningDetails("header", header_start, hdrLen));
     }
 
     String rawTe;
@@ -1563,7 +1573,8 @@ HttpHeaderEntry::parse(const char *field_start, const char *field_end, const htt
             return nullptr; // reject if we cannot strip
 
         debugs(55, Config.onoff.relaxed_header_parser <= 0 ? 1 : 2,
-               "WARNING: Whitespace after header name in '" << getStringPrefix(field_start, field_end-field_start) << "'");
+               "WARNING: Whitespace after header name in" <<
+               WarningDetails("field", field_start, field_end-field_start));
 
         while (name_len > 0 && xisspace(field_start[name_len - 1]))
             --name_len;
