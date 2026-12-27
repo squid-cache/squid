@@ -88,6 +88,9 @@ rotate(const char *path, int rotate_count)
  * F\n - flush file
  * r<n>\n - set rotate count to <n>
  * b<n>\n - 1 = buffer output, 0 = don't buffer output
+ *
+ * A command ends at the end of its line, even if that line is longer
+ * than the parse buffer.
  */
 int
 main(int argc, char *argv[])
@@ -97,6 +100,10 @@ main(int argc, char *argv[])
     char buf[LOGFILE_BUF_LEN];
     int rotate_count = 10;
     int do_buffer = 1;
+    /* whether the previous fgets() call reached the end of its line */
+    bool line_ended = true;
+    /* whether the line being read is logfile data */
+    bool logging = false;
 
     if (argc < 2) {
         printf("Error: usage: %s <logfile>\n", argv[0]);
@@ -118,10 +125,31 @@ main(int argc, char *argv[])
 
     while (fgets(buf, LOGFILE_BUF_LEN, stdin)) {
         /* First byte indicates what we're logging! */
-        switch (buf[0]) {
+        char cmd = buf[0];
+        const char *data = buf + 1;
+
+        /* fgets() returns a line that does not fit into buf in pieces.
+         * Only the first piece starts with a command byte. The other
+         * pieces continue that command: They are more logfile data or
+         * the unused rest of another command.
+         */
+        const bool first_piece = line_ended;
+        const size_t len = strlen(buf);
+        line_ended = (len > 0 && buf[len - 1] == '\n');
+        if (first_piece) {
+            logging = false;
+        } else if (logging) {
+            cmd = 'L';
+            data = buf;
+        } else {
+            continue;
+        }
+
+        switch (cmd) {
         case 'L':
-            if (buf[1] != '\0') {
-                fprintf(fp, "%s", buf + 1);
+            logging = true;
+            if (data[0] != '\0') {
+                fprintf(fp, "%s", data);
                 /* try to detect the 32-bit file too big write error and rotate */
                 int err = ferror(fp);
                 clearerr(fp);
@@ -138,7 +166,7 @@ main(int argc, char *argv[])
                             perror("fopen");
                             exit(EXIT_FAILURE);
                         }
-                        fprintf(fp, "%s", buf + 1);
+                        fprintf(fp, "%s", data);
                     } else {
                         perror("fprintf");
                         exit(EXIT_FAILURE);
@@ -174,6 +202,7 @@ main(int argc, char *argv[])
             break;
         default:
             /* Just in case .. */
+            logging = true;
             fprintf(fp, "%s", buf);
             break;
         }
