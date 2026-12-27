@@ -460,8 +460,11 @@ ssl_verify_cb(int ok, X509_STORE_CTX * ctx)
                 filledCheck->serverCert.reset();
             }
             // If the certificate validator is used then we need to allow all errors and
-            // pass them to certificate validator for more processing
-            else if (Ssl::TheConfig.ssl_crt_validator) {
+            // pass them to certificate validator for more processing. Only
+            // Security::PeerConnector does that, and only for the connections
+            // it has marked with VerifyCallbackParameters. Other connections
+            // (e.g., those accepted at a port with clientca) keep their errors.
+            else if (Ssl::TheConfig.ssl_crt_validator && Ssl::VerifyCallbackParameters::Find(*ssl)) {
                 ok = 1;
             }
         }
