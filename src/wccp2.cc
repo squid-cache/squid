@@ -1445,6 +1445,10 @@ wccp2HandleUdp(int sock, void *)
             }
         }
 
+        // The code below may throw or add no caches. Do not let the list
+        // head point to the items freed above.
+        router_list_ptr->cache_list_head.next = nullptr;
+
         router_list_ptr->num_caches = htonl(0);
         num_caches = 0;
 
