@@ -20,10 +20,12 @@ class TestHttpReply : public CPPUNIT_NS::TestFixture
 {
     CPPUNIT_TEST_SUITE(TestHttpReply);
     CPPUNIT_TEST(testSanityCheckFirstLine);
+    CPPUNIT_TEST(testOlderThan);
     CPPUNIT_TEST_SUITE_END();
 
 protected:
     void testSanityCheckFirstLine();
+    void testOlderThan();
 };
 
 CPPUNIT_TEST_SUITE_REGISTRATION( TestHttpReply );
@@ -218,6 +220,42 @@ TestHttpReply::testSanityCheckFirstLine()
     CPPUNIT_ASSERT_EQUAL(error, Http::scInvalidHeader);
     input.reset();
     error = Http::scNone;
+}
+
+/// parses the given response header, including its status line
+static HttpReply::Pointer
+ParseReply(const char * const raw)
+{
+    const HttpReply::Pointer reply = new HttpReply;
+    CPPUNIT_ASSERT(reply->parseCharBuf(raw, strlen(raw)));
+    return reply;
+}
+
+void
+TestHttpReply::testOlderThan()
+{
+    const auto older = ParseReply("HTTP/1.1 200 OK\r\nDate: Sun, 06 Nov 1994 08:49:37 GMT\r\n\r\n");
+    const auto newer = ParseReply("HTTP/1.1 200 OK\r\nDate: Sun, 06 Nov 1994 08:49:38 GMT\r\n\r\n");
+    CPPUNIT_ASSERT(older->date > 0);
+    CPPUNIT_ASSERT_EQUAL(older->date + 1, newer->date);
+
+    CPPUNIT_ASSERT(older->olderThan(newer.getRaw()));
+    CPPUNIT_ASSERT(!newer->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(!older->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(!older->olderThan(nullptr));
+
+    // a reply without a Date value is not older than any other reply
+    const auto dateless = ParseReply("HTTP/1.1 200 OK\r\nServer: test\r\n\r\n");
+    CPPUNIT_ASSERT(dateless->date < 0);
+    CPPUNIT_ASSERT(!dateless->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(!older->olderThan(dateless.getRaw()));
+    CPPUNIT_ASSERT(!dateless->olderThan(dateless.getRaw()));
+
+    // same for a reply with a malformed Date value
+    const auto malformed = ParseReply("HTTP/1.1 200 OK\r\nDate: 1994-11-06T08:49:37Z\r\n\r\n");
+    CPPUNIT_ASSERT(malformed->date < 0);
+    CPPUNIT_ASSERT(!malformed->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(!older->olderThan(malformed.getRaw()));
 }
 
 int

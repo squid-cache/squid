@@ -1903,8 +1903,7 @@ tests_testHttpReply_SOURCES = \
 nodist_tests_testHttpReply_SOURCES = \
 	$(TESTSOURCES) \
 	tests/stub_fde.cc \
-	hier_code.cc \
-	tests/stub_libtime.cc
+	hier_code.cc
 tests_testHttpReply_LDADD=\
 	CommCalls.o \
 	http/libhttp.la \
@@ -1917,6 +1916,7 @@ tests_testHttpReply_LDADD=\
 	base/libbase.la \
 	ipc/libipc.la \
 	sbuf/libsbuf.la \
+	time/libtime.la \
 	$(top_builddir)/lib/libmisccontainers.la \
 	$(top_builddir)/lib/libmiscencoding.la \
 	$(top_builddir)/lib/libmiscutil.la \

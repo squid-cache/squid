@@ -637,7 +637,7 @@ HttpReply::inheritProperties(const Http::Message *aMsg)
 bool
 HttpReply::olderThan(const HttpReply *them) const
 {
-    if (!them || !them->date || !date)
+    if (!them || them->date <= 0 || date <= 0)
         return false;
     return date < them->date;
 }
