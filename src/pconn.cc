@@ -252,7 +252,7 @@ IdleConnList::pop()
  * quite a bit of CPU. Just keep it in mind.
  */
 Comm::ConnectionPointer
-IdleConnList::findUseable(const Comm::ConnectionPointer &aKey)
+IdleConnList::findUseable(const Comm::ConnectionPointer &aKey, const bool encrypted)
 {
     assert(size_);
 
@@ -272,6 +272,10 @@ IdleConnList::findUseable(const Comm::ConnectionPointer &aKey)
 
         // local address is required, but does not match.
         if (keyCheckAddr && aKey->local.matchIPAddr(theList_[i]->local) != 0)
+            continue;
+
+        // encryption is required, but missing (or vice versa).
+        if (encrypted != (theList_[i]->hasTlsNegotiations() != nullptr))
             continue;
 
         // our connection timeout handler is scheduled to run already. unsafe for now.
@@ -469,17 +473,17 @@ PconnPool::push(const Comm::ConnectionPointer &conn, const char *domain)
 }
 
 Comm::ConnectionPointer
-PconnPool::pop(const Comm::ConnectionPointer &dest, const char *domain, bool keepOpen)
+PconnPool::pop(const Comm::ConnectionPointer &dest, const char *domain, const bool encrypted, bool keepOpen)
 {
     // always call shared pool first because we need to close an idle
     // connection there if we have to use a standby connection.
-    if (const auto direct = popStored(dest, domain, keepOpen))
+    if (const auto direct = popStored(dest, domain, encrypted, keepOpen))
         return direct;
 
     // either there was no pconn to pop or this is not a retriable xaction
     if (const auto peer = dest->getPeer()) {
         if (peer->standby.pool)
-            return peer->standby.pool->popStored(dest, domain, true);
+            return peer->standby.pool->popStored(dest, domain, encrypted, true);
     }
 
     return nullptr;
@@ -488,7 +492,7 @@ PconnPool::pop(const Comm::ConnectionPointer &dest, const char *domain, bool kee
 /// implements pop() API while disregarding peer standby pools
 /// \returns an open connection or nil
 Comm::ConnectionPointer
-PconnPool::popStored(const Comm::ConnectionPointer &dest, const char *domain, const bool keepOpen)
+PconnPool::popStored(const Comm::ConnectionPointer &dest, const char *domain, const bool encrypted, const bool keepOpen)
 {
     const char * aKey = key(dest, domain);
 
@@ -503,7 +507,7 @@ PconnPool::popStored(const Comm::ConnectionPointer &dest, const char *domain, co
                (keepOpen ? " to use" : " to kill"));
     }
 
-    if (const auto popped = list->findUseable(dest)) { // may delete list
+    if (const auto popped = list->findUseable(dest, encrypted)) { // may delete list
         // successful pop notifications replenish standby connections pool
         notifyManager("pop");
 

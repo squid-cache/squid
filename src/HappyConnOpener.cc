@@ -559,7 +559,11 @@ HappyConnOpener::reuseOldConnection(PeerConnectionPointer &dest)
 {
     assert(allowPconn_);
 
-    if (const auto pconn = fwdPconnPool->pop(dest, host_, retriable_)) {
+    // an idle connection is usable only if it is in the state that a new
+    // connection would be in: Do not send a request that needs encryption
+    // over a plain text connection (and vice versa).
+    const auto encrypted = FwdState::EncryptsNewConnection(*cause, dest->getPeer());
+    if (const auto pconn = fwdPconnPool->pop(dest, host_, encrypted, retriable_)) {
         ++n_tries;
         dest.finalize(pconn);
         sendSuccess(dest, true, "reused connection");
