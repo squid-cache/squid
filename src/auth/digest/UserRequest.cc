@@ -198,6 +198,11 @@ Auth::Digest::UserRequest::module_direction()
     switch (user()->credentials()) {
 
     case Auth::Ok:
+        // Another request of the same user may have set this shared state.
+        // We do not check flags.response_verified here because
+        // Auth::UserRequest::authenticate() accepts CRED_VALID only if
+        // authenticated() is true, and no other caller uses CRED_VALID to
+        // grant access.
         return Auth::CRED_VALID;
 
     case Auth::Handshake:
