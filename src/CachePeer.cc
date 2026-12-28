@@ -51,7 +51,11 @@ CachePeer::~CachePeer()
 
     xfree(login);
 
-    delete standby.pool;
+    // Idle pooled connections lock their pool, so the pool destructor cannot
+    // close them. Connections that were popped earlier (and are still open)
+    // keep the retired pool alive until they are closed or pushed elsewhere.
+    if (standby.pool)
+        standby.pool->retire();
 
     // the mgr job will notice that its owner is gone and stop
     PeerPoolMgr::Checkpoint(standby.mgr, "peer gone");

@@ -12,6 +12,7 @@
 #include "acl/forward.h"
 #include "base/CbcPointer.h"
 #include "base/forward.h"
+#include "base/RefCount.h"
 #include "enums.h"
 #include "http/StatusCode.h"
 #include "icp_opcode.h"
@@ -206,7 +207,7 @@ public:
 
     /// optional "cache_peer standby=limit" feature
     struct {
-        PconnPool *pool = nullptr;    ///< idle connection pool for this peer
+        RefCount<PconnPool> pool;     ///< idle connection pool for this peer
         CbcPointer<PeerPoolMgr> mgr;  ///< pool manager
         int limit = 0;                ///< the limit itself
         bool waitingForClose = false; ///< a conn must close before we open a standby conn

@@ -22,7 +22,6 @@
 #include "http/Stream.h"
 #include "HttpRequest.h"
 #include "neighbors.h"
-#include "pconn.h"
 #include "security/Certificate.h"
 #include "security/Io.h"
 #include "security/NegotiationHistory.h"
@@ -39,7 +38,6 @@
 
 Security::PeerConnector::PeerConnector(const Comm::ConnectionPointer &aServerConn, const AsyncCallback<EncryptorAnswer> &aCallback, const AccessLogEntryPointer &alp, const time_t timeout):
     AsyncJob("Security::PeerConnector"),
-    noteFwdPconnUse(false),
     serverConn(aServerConn),
     al(alp),
     callback(aCallback),
@@ -535,9 +533,6 @@ Security::PeerConnector::countFailingConnection()
 {
     assert(serverConn);
     NoteOutgoingConnectionFailure(serverConn->getPeer());
-    // TODO: Calling PconnPool::noteUses() should not be our responsibility.
-    if (noteFwdPconnUse && serverConn->isOpen())
-        fwdPconnPool->noteUses(fd_table[serverConn->fd].pconn.uses);
 }
 
 void

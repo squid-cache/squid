@@ -10,8 +10,10 @@
 #define SQUID_SRC_PCONN_H
 
 #include "base/CbcPointer.h"
+#include "base/RefCount.h"
 #include "base/RunnersRegistry.h"
 #include "mgr/forward.h"
+#include "sbuf/SBuf.h"
 
 #include <set>
 #include <iosfwd>
@@ -112,12 +114,12 @@ class IdleConnLimit;
  * Controls lists existence and limits the total number of
  * idle connections across the collection.
  */
-class PconnPool
+class PconnPool: public RefCountable
 {
 
 public:
     PconnPool(const char *aDescription, const CbcPointer<PeerPoolMgr> &aMgr);
-    ~PconnPool();
+    ~PconnPool() override;
 
     void moduleInit();
     void push(const Comm::ConnectionPointer &serverConn, const char *domain);
@@ -141,6 +143,10 @@ public:
     void noteUses(int uses);
     /// closes any n connections, regardless of their destination
     void closeN(int n);
+    /// Closes all idle connections and stops reporting pool statistics.
+    /// Meant for an owner that is going away: Open connections that were
+    /// popped from this pool may keep the retired pool object alive.
+    void retire();
     int count() const { return theCount; }
     void noteConnectionAdded() { ++theCount; }
     void noteConnectionRemoved() { assert(theCount > 0); --theCount; }
@@ -158,7 +164,7 @@ private:
 
     int hist[PCONN_HIST_SZ];
     hash_table *table;
-    const char *descr;
+    const SBuf descr;
     CbcPointer<PeerPoolMgr> mgr; ///< optional pool manager (for notifications)
     int theCount; ///< the number of pooled connections
 };

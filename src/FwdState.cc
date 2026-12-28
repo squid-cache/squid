@@ -75,7 +75,7 @@ static OBJH fwdStats;
 #define MAX_FWD_STATS_IDX 9
 static int FwdReplyCodes[MAX_FWD_STATS_IDX + 1][Http::scInvalidHeader + 1];
 
-PconnPool *fwdPconnPool = new PconnPool("server-peers", nullptr);
+RefCount<PconnPool> fwdPconnPool = new PconnPool("server-peers", nullptr);
 
 CBDATA_CLASS_INIT(FwdState);
 
@@ -99,7 +99,6 @@ FwdState::closePendingConnection(const Comm::ConnectionPointer &conn, const char
     assert(!serverConn);
     assert(!closeHandler);
     if (IsConnOpen(conn)) {
-        fwdPconnPool->noteUses(fd_table[conn->fd].pconn.uses);
         conn->close();
     }
 }
@@ -111,7 +110,6 @@ FwdState::closeServerConnection(const char *reason)
     assert(Comm::IsConnOpen(serverConn));
     comm_remove_close_handler(serverConn->fd, closeHandler);
     closeHandler = nullptr;
-    fwdPconnPool->noteUses(fd_table[serverConn->fd].pconn.uses);
     serverConn->close();
 }
 
@@ -756,7 +754,6 @@ FwdState::serverClosed()
     if (Comm::IsConnOpen(serverConn)) {
         const auto uses = fd_table[serverConn->fd].pconn.uses;
         debugs(17, 3, "prior uses: " << uses);
-        fwdPconnPool->noteUses(uses); // XXX: May not have come from fwdPconnPool
         serverConn->noteClosure();
     }
     serverConn = nullptr;
@@ -845,6 +842,12 @@ FwdState::noteConnection(HappyConnOpener::Answer &answer)
 
     updateAttempts(answer.n_tries);
 
+    // A reused connection remains associated with the pool it was popped
+    // from. A new connection may never be pushed into any pool, but its
+    // closure is still reported to the pool we pop reused connections from.
+    if (Comm::IsConnOpen(answer.conn) && !answer.reused)
+        answer.conn->pool = fwdPconnPool;
+
     ErrorState *error = nullptr;
     if ((error = answer.error.get())) {
         flags.dont_retry = true; // or HappyConnOpener would not have given up
@@ -910,10 +913,6 @@ FwdState::establishTunnelThruProxy(const Comm::ConnectionPointer &conn)
     const auto callback = asyncCallback(17, 4, FwdState::tunnelEstablishmentDone, this);
     HttpRequest::Pointer requestPointer = request;
     const auto tunneler = new Http::Tunneler(conn, requestPointer, callback, connectingTimeout(conn), al);
-
-    // TODO: Replace this hack with proper Comm::Connection-Pool association
-    // that is not tied to fwdPconnPool and can handle disappearing pools.
-    tunneler->noteFwdPconnUse = true;
 
 #if USE_DELAY_POOLS
     Must(conn);
@@ -1005,7 +1004,6 @@ FwdState::secureConnectionToPeer(const Comm::ConnectionPointer &conn)
     else
 #endif
         connector = new Security::BlindPeerConnector(requestPointer, conn, callback, al, sslNegotiationTimeout);
-    connector->noteFwdPconnUse = true;
     encryptionWait.start(connector, callback);
 }
 

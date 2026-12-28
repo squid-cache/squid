@@ -428,7 +428,6 @@ PconnPool::~PconnPool()
     PconnModule::GetInstance()->remove(this);
     hashFreeItems(table, &DeleteIdleConnList);
     hashFreeMemory(table);
-    descr = nullptr;
 }
 
 void
@@ -456,6 +455,7 @@ PconnPool::push(const Comm::ConnectionPointer &conn, const char *domain)
         debugs(48, 3, "found IdleConnList for {" << hashKeyStr(list) << "}" );
     }
 
+    conn->pool = this;
     list->push(conn);
     assert(!comm_has_incomplete_write(conn->fd));
 
@@ -545,6 +545,13 @@ PconnPool::closeN(int n)
         // may delete current
         static_cast<IdleConnList*>(current)->closeN(1);
     }
+}
+
+void
+PconnPool::retire()
+{
+    PconnModule::GetInstance()->remove(this);
+    closeN(count());
 }
 
 void

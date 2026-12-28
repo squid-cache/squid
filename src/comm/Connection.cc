@@ -15,6 +15,7 @@
 #include "fde.h"
 #include "FwdState.h"
 #include "neighbors.h"
+#include "pconn.h"
 #include "security/NegotiationHistory.h"
 #include "SquidConfig.h"
 
@@ -27,6 +28,11 @@ bool
 Comm::IsConnOpen(const Comm::ConnectionPointer &conn)
 {
     return conn != nullptr && conn->isOpen();
+}
+
+Comm::Connection::Connection()
+{
+    noteStart();
 }
 
 Comm::Connection::~Connection()
@@ -78,6 +84,7 @@ Comm::Connection::cloneProfile() const
 #endif
 
     // id excused
+    // pool excused
     c.peer_ = cbdataReference(getPeer());
     // startTime_ excused
     // tlsHistory excused
@@ -100,6 +107,12 @@ void
 Comm::Connection::noteClosure()
 {
     if (isOpen()) {
+        if (pool) {
+            // Our fd_table entry is still intact: comm_close_complete() clears
+            // it after Connection::close() and all closing handlers are done.
+            pool->noteUses(fd_table[fd].pconn.uses);
+            pool = nullptr; // may destroy an abandoned pool
+        }
         fd = -1;
         if (CachePeer *p=getPeer())
             peerConnClosed(p);

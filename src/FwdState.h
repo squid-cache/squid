@@ -254,7 +254,7 @@ Ip::NfMarkConfig aclFindNfMarkConfig(acl_nfmark *, ACLChecklist *);
 void getOutgoingAddress(HttpRequest *, const Comm::ConnectionPointer &);
 
 /// a collection of previously used persistent Squid-to-peer HTTP(S) connections
-extern PconnPool *fwdPconnPool;
+extern RefCount<PconnPool> fwdPconnPool;
 
 #endif /* SQUID_SRC_FWDSTATE_H */
 

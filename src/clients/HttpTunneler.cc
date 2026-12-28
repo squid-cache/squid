@@ -20,7 +20,6 @@
 #include "http/StateFlags.h"
 #include "HttpRequest.h"
 #include "neighbors.h"
-#include "pconn.h"
 #include "SquidConfig.h"
 #include "StatCounters.h"
 
@@ -28,7 +27,6 @@ CBDATA_NAMESPACED_CLASS_INIT(Http, Tunneler);
 
 Http::Tunneler::Tunneler(const Comm::ConnectionPointer &conn, const HttpRequest::Pointer &req, const AsyncCallback<Answer> &aCallback, const time_t timeout, const AccessLogEntryPointer &alp):
     AsyncJob("Http::Tunneler"),
-    noteFwdPconnUse(false),
     connection(conn),
     request(req),
     callback(aCallback),
@@ -386,8 +384,6 @@ Http::Tunneler::countFailingConnection()
     // No NoteOutgoingConnectionFailure(connection->getPeer()) call here because
     // we do not blame cache_peer for CONNECT failures (on top of a successfully
     // established connection to that cache_peer).
-    if (noteFwdPconnUse && connection->isOpen())
-        fwdPconnPool->noteUses(fd_table[connection->fd].pconn.uses);
 }
 
 void
