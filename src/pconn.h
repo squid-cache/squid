@@ -15,7 +15,7 @@
 #include "mgr/forward.h"
 #include "sbuf/SBuf.h"
 
-#include <set>
+#include <list>
 #include <iosfwd>
 
 /**
@@ -90,11 +90,10 @@ private:
     size_t size_;
 
     /** The pool containing this sub-list.
-     * The parent performs all stats accounting, and
-     * will delete us when it dies. It persists for the
-     * full duration of our existence.
+     * The parent performs all stats accounting. We lock it,
+     * so it persists for the full duration of our existence.
      */
-    PconnPool *parent_;
+    RefCount<PconnPool> parent_;
 
     char fakeReadBuf_[4096]; // TODO: kill magic number.
 };
@@ -118,7 +117,7 @@ class PconnPool: public RefCountable
 {
 
 public:
-    PconnPool(const char *aDescription, const CbcPointer<PeerPoolMgr> &aMgr);
+    PconnPool(const SBuf &aDescription, const CbcPointer<PeerPoolMgr> &aMgr);
     ~PconnPool() override;
 
     void moduleInit();
@@ -144,8 +143,9 @@ public:
     /// closes any n connections, regardless of their destination
     void closeN(int n);
     /// Closes all idle connections and stops reporting pool statistics.
-    /// Meant for an owner that is going away: Open connections that were
-    /// popped from this pool may keep the retired pool object alive.
+    /// An owner that is going away must call this method because PconnModule
+    /// locks each reported pool. Open connections that were popped from this
+    /// pool may keep the retired pool object alive.
     void retire();
     int count() const { return theCount; }
     void noteConnectionAdded() { ++theCount; }
@@ -189,13 +189,13 @@ public:
     PconnModule();
     void registerWithCacheManager(void);
 
-    void add(PconnPool *);
-    void remove(PconnPool *); ///< unregister and forget about this pool object
+    void add(const RefCount<PconnPool> &);
+    void remove(const RefCount<PconnPool> &); ///< unregister and forget about this pool object
 
     void dump(std::ostream &yaml);
 
 private:
-    typedef std::set<PconnPool*> Pools; ///< unordered PconnPool collection
+    typedef std::list< RefCount<PconnPool> > Pools; ///< unordered PconnPool collection
     Pools pools; ///< all live pools
 
     static PconnModule * instance;

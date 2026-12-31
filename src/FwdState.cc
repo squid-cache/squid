@@ -75,7 +75,7 @@ static OBJH fwdStats;
 #define MAX_FWD_STATS_IDX 9
 static int FwdReplyCodes[MAX_FWD_STATS_IDX + 1][Http::scInvalidHeader + 1];
 
-RefCount<PconnPool> fwdPconnPool = new PconnPool("server-peers", nullptr);
+RefCount<PconnPool> fwdPconnPool = new PconnPool(SBuf("server-peers"), nullptr);
 
 CBDATA_CLASS_INIT(FwdState);
 
@@ -841,12 +841,6 @@ FwdState::noteConnection(HappyConnOpener::Answer &answer)
     transportWait.finish();
 
     updateAttempts(answer.n_tries);
-
-    // A reused connection remains associated with the pool it was popped
-    // from. A new connection may never be pushed into any pool, but its
-    // closure is still reported to the pool we pop reused connections from.
-    if (Comm::IsConnOpen(answer.conn) && !answer.reused)
-        answer.conn->pool = fwdPconnPool;
 
     ErrorState *error = nullptr;
     if ((error = answer.error.get())) {

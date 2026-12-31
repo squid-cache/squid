@@ -8,6 +8,7 @@
 
 #include "squid.h"
 #include "base/AsyncJob.h"
+#include "pconn.h"
 
 #define STUB_API "comm/libcomm.la"
 #include "tests/STUB.h"
@@ -20,7 +21,6 @@ void Comm::AcceptLimiter::removeDead(const Comm::TcpAcceptor::Pointer &) STUB
 void Comm::AcceptLimiter::kick() STUB
 
 #include "comm/Connection.h"
-#include "pconn.h"
 Comm::Connection::Connection() STUB
 Comm::Connection::~Connection() STUB
 Comm::ConnectionPointer Comm::Connection::cloneProfile() const STUB_RETVAL(nullptr)

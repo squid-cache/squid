@@ -22,7 +22,7 @@ void IdleConnList::push(const Comm::ConnectionPointer &) STUB
 Comm::ConnectionPointer IdleConnList::findUseable(const Comm::ConnectionPointer &) STUB_RETVAL(Comm::ConnectionPointer())
 void IdleConnList::clearHandlers(const Comm::ConnectionPointer &) STUB
 void IdleConnList::endingShutdown() STUB
-PconnPool::PconnPool(const char *, const CbcPointer<PeerPoolMgr>&) STUB
+PconnPool::PconnPool(const SBuf &, const CbcPointer<PeerPoolMgr>&) STUB
 PconnPool::~PconnPool() STUB
 void PconnPool::moduleInit() STUB
 void PconnPool::push(const Comm::ConnectionPointer &, const char *) STUB
@@ -36,6 +36,6 @@ PconnModule * PconnModule::GetInstance() STUB_RETVAL(nullptr)
 void PconnModule::DumpWrapper(StoreEntry *) STUB
 PconnModule::PconnModule() STUB
 void PconnModule::registerWithCacheManager(void) STUB
-void PconnModule::add(PconnPool *) STUB
+void PconnModule::add(const RefCount<PconnPool> &) STUB
 void PconnModule::dump(std::ostream &) STUB
 
