@@ -13,11 +13,11 @@
 #include "base/CharacterSet.h"
 #include "base/Raw.h"
 #include "base/RefCount.h"
-#include "base/Subscription.h"
 #include "client_side_reply.h"
 #include "client_side_request.h"
 #include "clientStream.h"
 #include "comm/ConnOpener.h"
+#include "comm/ListeningStartedDialer.h"
 #include "comm/Read.h"
 #include "comm/TcpAcceptor.h"
 #include "comm/Write.h"
@@ -273,12 +273,30 @@ Ftp::StartListening()
             break;
         }
 
+        // Fill out a Comm::Connection which IPC will open as a listener for us
+        //  then pass back when active so we can start a TcpAcceptor subscription.
+        s->listenConn = new Comm::Connection;
+        s->listenConn->local = s->s;
+        s->listenConn->flags = COMM_NONBLOCKING | (s->flags.tproxyIntercept ? COMM_TRANSPARENT : 0) |
+                               (s->flags.natIntercept ? COMM_INTERCEPTION : 0) |
+                               (s->workerQueues ? COMM_REUSEPORT : 0);
+
         // direct new connections accepted by listenConn to Accept()
         typedef CommCbFunPtrCallT<CommAcceptCbPtrFun> AcceptCall;
         RefCount<AcceptCall> subCall = commCbCall(5, 5, "Ftp::Server::AcceptCtrlConnection",
                                        CommAcceptCbPtrFun(Ftp::Server::AcceptCtrlConnection,
                                                CommAcceptCbParams(nullptr)));
-        clientStartListeningOn(s, subCall, Ipc::fdnFtpSocket);
+
+        // route new connections to subCall
+        Subscription::Pointer sub = new CallSubscription<AcceptCall>(subCall);
+        const auto listenCall = asyncCall(33, 2, "clientListenerConnectionOpened",
+                                Comm::ListeningStartedDialer(&clientListenerConnectionOpened, s, Ipc::fdnFtpSocket, sub));
+        AsyncCallback<Ipc::StartListeningAnswer> callback(listenCall);
+        Ipc::StartListening(SOCK_STREAM, IPPROTO_TCP, s->listenConn, Ipc::fdnFtpSocket, callback);
+
+        assert(NHttpSockets < MAXTCPLISTENPORTS);
+        HttpSockets[NHttpSockets] = -1;
+        ++NHttpSockets;
     }
     CodeContext::Reset(savedContext);
 }

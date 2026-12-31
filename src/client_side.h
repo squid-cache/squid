@@ -13,6 +13,7 @@
 
 #include "acl/ChecklistFiller.h"
 #include "base/RunnersRegistry.h"
+#include "base/Subscription.h"
 #include "clientStreamForward.h"
 #include "comm.h"
 #include "error/Error.h"
@@ -509,10 +510,8 @@ const char *findTrailingHTTPVersion(const char *uriAndHTTPVersion, const char *e
 
 int varyEvaluateMatch(StoreEntry * entry, HttpRequest * req);
 
-/// accept requests to a given port and inform subCall about them
-void clientStartListeningOn(AnyP::PortCfgPointer &port, const RefCount< CommCbFunPtrCallT<CommAcceptCbPtrFun> > &subCall, const Ipc::FdNoteId noteId);
-
 void clientOpenListenSockets(void);
+void clientListenerConnectionOpened(AnyP::PortCfgPointer &, const Ipc::FdNoteId, const Subscription::Pointer &);
 void clientConnectionsClose(void);
 void httpRequestFree(void *);
 

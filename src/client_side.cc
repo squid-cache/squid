@@ -60,9 +60,6 @@
 #include "squid.h"
 #include "acl/FilledChecklist.h"
 #include "anyp/Host.h"
-#include "anyp/PortCfg.h"
-#include "base/AsyncCallbacks.h"
-#include "base/Subscription.h"
 #include "base/TextException.h"
 #include "CachePeer.h"
 #include "client_db.h"
@@ -73,6 +70,7 @@
 #include "clientStream.h"
 #include "comm.h"
 #include "comm/Connection.h"
+#include "comm/ListeningStartedDialer.h"
 #include "comm/Loops.h"
 #include "comm/Read.h"
 #include "comm/TcpAcceptor.h"
@@ -98,7 +96,6 @@
 #include "HttpRequest.h"
 #include "internal.h"
 #include "ipc/FdNotes.h"
-#include "ipc/StartListening.h"
 #include "log/access_log.h"
 #include "MemBuf.h"
 #include "MemObject.h"
@@ -106,6 +103,7 @@
 #include "parser/Tokenizer.h"
 #include "proxyp/Header.h"
 #include "proxyp/Parser.h"
+#include "quic/Acceptor.h"
 #include "sbuf/Stream.h"
 #include "security/Certificate.h"
 #include "security/CommunicationSecrets.h"
@@ -144,43 +142,6 @@
 #if HAVE_SYSTEMD_SD_DAEMON_H
 #include <systemd/sd-daemon.h>
 #endif
-
-// TODO: Remove this custom dialer and simplify by creating the TcpAcceptor
-// subscription later, inside clientListenerConnectionOpened() callback, just
-// like htcpOpenPorts(), icpOpenPorts(), and snmpPortOpened() do it.
-/// dials clientListenerConnectionOpened call
-class ListeningStartedDialer:
-    public CallDialer,
-    public WithAnswer<Ipc::StartListeningAnswer>
-{
-public:
-    typedef void (*Handler)(AnyP::PortCfgPointer &portCfg, const Ipc::FdNoteId note, const Subscription::Pointer &sub);
-    ListeningStartedDialer(Handler aHandler, AnyP::PortCfgPointer &aPortCfg, const Ipc::FdNoteId note, const Subscription::Pointer &aSub):
-        handler(aHandler), portCfg(aPortCfg), portTypeNote(note), sub(aSub) {}
-
-    /* CallDialer API */
-    void print(std::ostream &os) const override {
-        os << '(' << answer_ << ", " << FdNote(portTypeNote) << " port=" << (void*)&portCfg << ')';
-    }
-
-    virtual bool canDial(AsyncCall &) const { return true; }
-    virtual void dial(AsyncCall &) { (handler)(portCfg, portTypeNote, sub); }
-
-    /* WithAnswer API */
-    Ipc::StartListeningAnswer &answer() override { return answer_; }
-
-public:
-    Handler handler;
-
-private:
-    // answer_.conn (set/updated by IPC code) is portCfg.listenConn (used by us)
-    Ipc::StartListeningAnswer answer_; ///< StartListening() results
-    AnyP::PortCfgPointer portCfg;   ///< from HttpPortList
-    Ipc::FdNoteId portTypeNote;    ///< Type of IPC socket being opened
-    Subscription::Pointer sub; ///< The handler to be subscribed for this connection listener
-};
-
-static void clientListenerConnectionOpened(AnyP::PortCfgPointer &s, const Ipc::FdNoteId portTypeNote, const Subscription::Pointer &sub);
 
 static IOACB httpAccept;
 static int clientIsRequestBodyTooLargeForPolicy(int64_t bodyLength);
@@ -3307,44 +3268,54 @@ clientHttpConnectionsOpen(void)
 
         const auto protocol = s->transport.protocol;
         assert(protocol == AnyP::PROTO_HTTP || protocol == AnyP::PROTO_HTTPS);
-        const auto isHttps = protocol == AnyP::PROTO_HTTPS;
         using AcceptCall = CommCbFunPtrCallT<CommAcceptCbPtrFun>;
-        RefCount<AcceptCall> subCall = commCbCall(5, 5, isHttps ? "httpsAccept" : "httpAccept",
-                                       CommAcceptCbPtrFun(isHttps ? httpsAccept : httpAccept, CommAcceptCbParams(nullptr)));
-        clientStartListeningOn(s, subCall, isHttps ? Ipc::fdnHttpsSocket : Ipc::fdnHttpSocket);
+        // Fill out a Comm::Connection which IPC will open as a listener for us
+        //  then pass back when active so we can start a TcpAcceptor subscription.
+        s->listenConn = new Comm::Connection;
+        s->listenConn->local = s->s;
+
+        s->listenConn->flags = COMM_NONBLOCKING | (s->flags.tproxyIntercept ? COMM_TRANSPARENT : 0) |
+                               (s->flags.natIntercept ? COMM_INTERCEPTION : 0) |
+                               (s->workerQueues ? COMM_REUSEPORT : 0);
+
+        if (protocol == AnyP::PROTO_HTTP) {
+
+            // HTTP/3 is over UDP
+            if (s->transport == Http::ProtocolVersion(3, 0)) {
+                auto listenCall = asyncCall(33,2, "clientListenerConnectionOpened",
+                                  Comm::ListeningStartedDialer(&clientListenerConnectionOpened, s, Ipc::fdnHttpSocket, Subscription::Pointer()));
+                AsyncCallback<Ipc::StartListeningAnswer> callback(listenCall);
+                Ipc::StartListening(SOCK_DGRAM, IPPROTO_UDP, s->listenConn, Ipc::fdnHttpSocket, callback);
+            } else {
+                // setup the subscriptions such that new connections accepted by listenConn are handled by HTTP
+                RefCount<AcceptCall> subCall = commCbCall(5, 5, "httpAccept", CommAcceptCbPtrFun(httpAccept, CommAcceptCbParams(nullptr)));
+                Subscription::Pointer sub = new CallSubscription<AcceptCall>(subCall);
+
+                auto listenCall = asyncCall(33,2, "clientListenerConnectionOpened",
+                                  Comm::ListeningStartedDialer(&clientListenerConnectionOpened, s, Ipc::fdnHttpSocket, sub));
+                AsyncCallback<Ipc::StartListeningAnswer> callback(listenCall);
+                Ipc::StartListening(SOCK_STREAM, IPPROTO_TCP, s->listenConn, Ipc::fdnHttpSocket, callback);
+            }
+
+        } else if (protocol == AnyP::PROTO_HTTPS) {
+            // setup the subscriptions such that new connections accepted by listenConn are handled by HTTPS
+            RefCount<AcceptCall> subCall = commCbCall(5, 5, "httpsAccept", CommAcceptCbPtrFun(httpsAccept, CommAcceptCbParams(nullptr)));
+            Subscription::Pointer sub = new CallSubscription<AcceptCall>(subCall);
+
+            auto listenCall = asyncCall(33, 2, "clientListenerConnectionOpened",
+                              Comm::ListeningStartedDialer(&clientListenerConnectionOpened, s, Ipc::fdnHttpsSocket, sub));
+            AsyncCallback<Ipc::StartListeningAnswer> callback(listenCall);
+            Ipc::StartListening(SOCK_STREAM, IPPROTO_TCP, s->listenConn, Ipc::fdnHttpsSocket, callback);
+        }
+
+        HttpSockets[NHttpSockets] = -1; // set in clientListenerConnectionOpened
+        ++NHttpSockets;
     }
     CodeContext::Reset(savedContext);
 }
 
-void
-clientStartListeningOn(AnyP::PortCfgPointer &port, const RefCount< CommCbFunPtrCallT<CommAcceptCbPtrFun> > &subCall, const Ipc::FdNoteId fdNote)
-{
-    // Fill out a Comm::Connection which IPC will open as a listener for us
-    port->listenConn = new Comm::Connection;
-    port->listenConn->local = port->s;
-    port->listenConn->flags =
-        COMM_NONBLOCKING |
-        (port->flags.tproxyIntercept ? COMM_TRANSPARENT : 0) |
-        (port->flags.natIntercept ? COMM_INTERCEPTION : 0) |
-        (port->workerQueues ? COMM_REUSEPORT : 0);
-
-    // route new connections to subCall
-    typedef CommCbFunPtrCallT<CommAcceptCbPtrFun> AcceptCall;
-    Subscription::Pointer sub = new CallSubscription<AcceptCall>(subCall);
-    const auto listenCall =
-        asyncCall(33, 2, "clientListenerConnectionOpened",
-                  ListeningStartedDialer(&clientListenerConnectionOpened,
-                                         port, fdNote, sub));
-    AsyncCallback<Ipc::StartListeningAnswer> callback(listenCall);
-    Ipc::StartListening(SOCK_STREAM, IPPROTO_TCP, port->listenConn, fdNote, callback);
-
-    assert(NHttpSockets < MAXTCPLISTENPORTS);
-    HttpSockets[NHttpSockets] = -1;
-    ++NHttpSockets;
-}
-
 /// process clientHttpConnectionsOpen result
-static void
+void
 clientListenerConnectionOpened(AnyP::PortCfgPointer &s, const Ipc::FdNoteId portTypeNote, const Subscription::Pointer &sub)
 {
     Must(s != nullptr);
@@ -3354,8 +3325,14 @@ clientListenerConnectionOpened(AnyP::PortCfgPointer &s, const Ipc::FdNoteId port
 
     Must(Comm::IsConnOpen(s->listenConn));
 
-    // TCP: setup a job to handle accept() with subscribed handler
-    AsyncJob::Start(new Comm::TcpAcceptor(s, FdNote(portTypeNote), sub));
+    if (s->transport == Http::ProtocolVersion(3, 0)) {
+        // UDP: setup a job to receive client connections
+        AsyncJob::Start(new Quic::Acceptor(s));
+
+    } else {
+        // TCP: setup a job to handle accept() with subscribed handler
+        AsyncJob::Start(new Comm::TcpAcceptor(s, FdNote(portTypeNote), sub));
+    }
 
     debugs(1, Important(13), "Accepting " <<
            (s->flags.natIntercept ? "NAT intercepted " : "") <<

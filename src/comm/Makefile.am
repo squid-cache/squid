@@ -24,6 +24,7 @@ libcomm_la_SOURCES = \
 	Incoming.h \
 	IoCallback.cc \
 	IoCallback.h \
+	ListeningStartedDialer.h \
 	Loops.h \
 	ModDevPoll.cc \
 	ModEpoll.cc \

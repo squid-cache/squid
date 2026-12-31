@@ -37,6 +37,7 @@ SUBDIRS = \
 	clients \
 	servers \
 	fs \
+	quic \
 	repl \
 	store \
 	DiskIO \
@@ -507,6 +508,7 @@ squid_LDADD = \
 	servers/libservers.la \
 	ftp/libftp.la \
 	helper/libhelper.la \
+	quic/libquic.la \
 	http/libhttp.la \
 	dns/libdns.la \
 	base/libbase.la \
@@ -2249,6 +2251,7 @@ tests_testCacheManager_LDADD = \
 	helper/libhelper.la \
 	http/libhttp.la \
 	proxyp/libproxyp.la \
+	quic/libquic.la \
 	parser/libparser.la \
 	acl/libacls.la \
 	acl/libstate.la \
