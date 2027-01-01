@@ -46,20 +46,6 @@ public:
     /// reinitialize processing for a new buffer
     void reset(const SBuf &newBuf) { undoParse(newBuf, 0); }
 
-    /** Basic strtok(3):
-     *  Skips all leading delimiters (if any),
-     *  extracts all characters up to the next delimiter (a token), and
-     *  skips all trailing delimiters (at least one must be present).
-     *
-     *  Want to extract delimiters? Use prefix() instead.
-     *
-     *  Note that Tokenizer cannot tell whether the trailing delimiters will
-     *  continue when/if more input data becomes available later.
-     *
-     * \return true if found a non-empty token followed by a delimiter
-     */
-    bool token(SBuf &returnedToken, const CharacterSet &delimiters);
-
     /** Extracts all sequential permitted characters up to an optional length limit.
      *
      *  Note that Tokenizer cannot tell whether the prefix will
