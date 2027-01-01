@@ -16,7 +16,7 @@ namespace Http {
 namespace One {
 
 /**
- * Extracts either an HTTP/1 token or quoted-string while dealing with
+ * Extracts an HTTP quoted-string while dealing with
  * possibly incomplete input typical for incremental text parsers.
  * Unescapes escaped characters in HTTP/1.1 quoted strings.
  *
@@ -39,7 +39,7 @@ namespace One {
  *    permitted in HTTP/1.0.
  *  "
  *
- *  - RFC 7230 section 3.2.6
+ *  - RFC 9110 section 5.6.4
  *  "
  *    A string of text is parsed as a single value if it is quoted using
  *    double-quote marks.
@@ -48,6 +48,19 @@ namespace One {
  *    qdtext         = HTAB / SP /%x21 / %x23-5B / %x5D-7E / obs-text
  *    obs-text       = %x80-FF
  *  "
+ */
+SBuf ParseQuotedString(Parser::Tokenizer &, const bool http1p0 = false);
+
+/**
+ * Extracts either an HTTP token or quoted-string while dealing with
+ * possibly incomplete input typical for incremental text parsers.
+ * Unescapes \-escaped characters in non-HTTP/1.0 quoted strings.
+ *
+ * \param http1p0 whether to prohibit \-escaped characters in quoted strings
+ * \throws InsufficientInput as appropriate, including on unterminated tokens
+ * \returns extracted token or quoted string (without quotes)
+ *
+ * \see Http::One::ParseQuotedString(Parser::Tokenizer &, const bool http1p0)
  */
 SBuf tokenOrQuotedString(Parser::Tokenizer &tok, const bool http1p0 = false);
 

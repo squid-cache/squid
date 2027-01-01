@@ -76,6 +76,8 @@ public:
     static const CharacterSet ALPHA;
     // 0-1
     static const CharacterSet BIT;
+    // US-ASCII 7-bit characters, excluding NUL
+    static const CharacterSet CHAR;
     // carriage return
     static const CharacterSet CR;
     // controls

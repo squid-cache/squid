@@ -1776,6 +1776,22 @@ tests_testHttpRange_LDADD = \
 	$(XTRA_LIBS)
 tests_testHttpRange_LDFLAGS = $(LIBADD_DL)
 
+check_PROGRAMS += tests/testHttpTokenizer
+tests_testHttpTokenizer_SOURCES = \
+	tests/testHttpTokenizer.cc
+nodist_tests_testHttpTokenizer_SOURCES = \
+	tests/stub_debug.cc \
+	tests/stub_libmem.cc
+tests_testHttpTokenizer_LDADD= \
+	http/libhttp.la \
+	parser/libparser.la \
+	sbuf/libsbuf.la \
+	base/libbase.la \
+	$(LIBCPPUNIT_LIBS) \
+	$(COMPAT_LIB) \
+	$(XTRA_LIBS)
+tests_testHttpTokenizer_LDFLAGS = $(LIBADD_DL)
+
 check_PROGRAMS += tests/testHttp1Parser
 tests_testHttp1Parser_SOURCES = \
 	tests/stub_HelperChildConfig.cc \
