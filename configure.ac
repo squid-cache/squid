@@ -911,14 +911,6 @@ SQUID_DEFINE_BOOL(USE_ADAPTATION,${squid_opt_use_adaptation:=no}, [common adapta
 AM_CONDITIONAL(ENABLE_ADAPTATION, test "x$squid_opt_use_adaptation" = "xyes")
 AC_SUBST(ADAPTATION_LIBS)
 
-AS_IF([test "x$squid_host_os" = "xmingw"],[enable_wccp=no])
-AC_ARG_ENABLE(wccp,
-  AS_HELP_STRING([--disable-wccp],[Disable Web Cache Coordination Protocol]),[
-  SQUID_YESNO([$enableval],[--enable-wccp])
-])
-SQUID_DEFINE_BOOL(USE_WCCP, ${enable_wccp:=yes}, [Define to enable WCCP])
-AC_MSG_NOTICE([Web Cache Coordination Protocol enabled: $enable_wccp])
-
 AS_IF([test "x$squid_host_os" = "xmingw"],[enable_wccpv2=no])
 AC_ARG_ENABLE(wccpv2,
   AS_HELP_STRING([--disable-wccpv2],

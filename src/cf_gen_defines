@@ -46,7 +46,6 @@ BEGIN {
 	define["USE_SQUID_EUI"]="--enable-eui"
 	define["USE_SSL_CRTD"]="--enable-ssl-crtd"
 	define["USE_UNLINKD"]="--enable-unlinkd"
-	define["USE_WCCP"]="--enable-wccp"
 	define["USE_WCCPv2"]="--enable-wccpv2"
 }
 /^IFDEF:/ {

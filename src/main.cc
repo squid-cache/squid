@@ -1409,9 +1409,6 @@ RegisterModules()
     CallRunnerRegistrator(SnmpRr);
 #endif
 
-#if USE_WCCP
-    CallRunnerRegistrator(WccpRr);
-#endif
 #if USE_WCCPv2
     CallRunnerRegistrator(Wccp2Rr);
 #endif

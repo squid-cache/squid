@@ -1,0 +1,5 @@
+expect-messages <<END
+ERROR: Directive 'wccp_router' is obsolete
+ERROR: Directive 'wccp_address' is obsolete
+ERROR: Directive 'wccp_version' is obsolete
+END

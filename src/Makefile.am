@@ -459,7 +459,6 @@ squid_SOURCES = \
 	typedefs.h \
 	urn.cc \
 	urn.h \
-	wccp.cc \
 	wccp2.cc \
 	wccp2.h \
 	wordlist.cc \
