@@ -1415,6 +1415,10 @@ clientReplyContext::buildReplyHeader()
             // The listening port closed because of a reconfigure
             debugs(88, 3, "listening port closed");
             request->flags.proxyKeepalive = false;
+        } else if (conn->pinning.pinned && !Comm::IsConnOpen(conn->pinning.serverConnection)) {
+            // ConnStateData::kick() will close the client connection after this reply
+            debugs(88, 3, "pinned server connection is gone");
+            request->flags.proxyKeepalive = false;
         }
     }
 

@@ -20,10 +20,12 @@ class TestHttpReply : public CPPUNIT_NS::TestFixture
 {
     CPPUNIT_TEST_SUITE(TestHttpReply);
     CPPUNIT_TEST(testSanityCheckFirstLine);
+    CPPUNIT_TEST(testMake304IsPersistent);
     CPPUNIT_TEST_SUITE_END();
 
 protected:
     void testSanityCheckFirstLine();
+    void testMake304IsPersistent();
 };
 
 CPPUNIT_TEST_SUITE_REGISTRATION( TestHttpReply );
@@ -218,6 +220,22 @@ TestHttpReply::testSanityCheckFirstLine()
     CPPUNIT_ASSERT_EQUAL(error, Http::scInvalidHeader);
     input.reset();
     error = Http::scNone;
+}
+
+void
+TestHttpReply::testMake304IsPersistent()
+{
+    HttpReply cached;
+    // differs from the 304 version, so copying it would fail the checks below
+    cached.sline.set(Http::ProtocolVersion(1,0), Http::scOkay);
+
+    const auto notModified = cached.make304();
+    CPPUNIT_ASSERT_EQUAL(Http::ProtocolVersion(), notModified->http_ver);
+    CPPUNIT_ASSERT(notModified->persistent());
+
+    // clientReplyContext::cloneReply() sends a clone of the stored 304
+    const HttpReplyPointer sent(notModified->clone());
+    CPPUNIT_ASSERT(sent->persistent());
 }
 
 int

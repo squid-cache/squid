@@ -50,8 +50,8 @@ HttpReply::~HttpReply()
 void
 HttpReply::init()
 {
+    sline = Http::StatusLine();
     hdrCacheInit();
-    sline.init();
     pstate = Http::Message::psReadyToParseStartLine;
     do_clean = true;
 }
