@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2027 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -621,6 +621,8 @@ Configuration::Parse()
     defaults_if_none();
 
     defaults_postscriptum();
+
+    ConfigParser::SetCfgLine(nullptr); // release the last directive's tokens
 
     if (unrecognizedDirectives)
         throw TextException(ToSBuf("Found ", unrecognizedDirectives, " unrecognized directive(s)"), Here());
