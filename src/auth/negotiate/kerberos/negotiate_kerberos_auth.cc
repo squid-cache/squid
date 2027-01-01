@@ -564,6 +564,11 @@ main(int argc, char *const argv[])
     gsskrb5_register_acceptor_identity(keytab_name);
 #endif
     while (1) {
+#if HAVE_KRB5_PAC_SUPPORT
+        // AD groups belong to one request; forget those of the previous one
+        ad_groups[0] = '\0';
+        ag = nullptr;
+#endif
         if (fgets(buf, sizeof(buf) - 1, stdin) == nullptr) {
             if (ferror(stdin)) {
                 debug((char *) "%s| %s: FATAL: fgets() failed! dying..... errno=%d (%s)\n",
