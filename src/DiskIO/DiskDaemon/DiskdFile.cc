@@ -18,6 +18,8 @@
 #include "DiskIO/WriteRequest.h"
 #include "StatCounters.h"
 
+#include <algorithm>
+
 #if HAVE_SYS_IPC_H
 #include <sys/ipc.h>
 #endif
@@ -298,6 +300,30 @@ void
 DiskdFile::write(WriteRequest *aRequest)
 {
     debugs(79, 3, "DiskdFile::write: this " << (void *)this << ", buf " << (void *)aRequest->buf << ", off " << aRequest->offset << ", len " << aRequest->len);
+
+    // A shared memory block holds SHMBUF_BLKSZ bytes. Send a larger request
+    // as a sequence of smaller ones, each using a block of its own.
+    if (aRequest->len > SHMBUF_BLKSZ) {
+        const WriteRequest::Pointer whole(aRequest);
+
+        // IO->send() may run I/O callbacks. Remain ioInProgress() so that
+        // none of them closes this file between the parts of the request.
+        ioAway();
+
+        for (size_t done = 0; done < whole->len && !errorOccured; done += SHMBUF_BLKSZ) {
+            const auto partLen = std::min(whole->len - done, static_cast<size_t>(SHMBUF_BLKSZ));
+            const auto partOffset = (whole->offset < 0) ? whole->offset : whole->offset + static_cast<off_t>(done);
+            write(new WriteRequest(whole->buf + done, partOffset, partLen, nullptr));
+        }
+
+        ioCompleted();
+
+        if (whole->free_func)
+            whole->free_func(const_cast<char *>(whole->buf));
+
+        return;
+    }
+
     ssize_t shm_offset;
     char *sbuf = (char *)IO->shm.get(&shm_offset);
     if (!sbuf) {
