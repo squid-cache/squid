@@ -88,8 +88,9 @@ httpHdrRangeRespSpecParseInit(HttpHdrRangeSpec * spec, const char *field, int fl
         return 0;
     }
 
+    // prevent `last_pos + 1` overflows
     if (last_pos == std::numeric_limits<decltype(last_pos)>::max()) {
-        debugs(68, 2, "unsupported huge last-byte-pos resp-range-spec near:  '" << field << "'");
+        debugs(68, 2, "unsupported (last-byte-pos too large) resp-range-spec near: '" << field << "'");
         return 0;
     }
 

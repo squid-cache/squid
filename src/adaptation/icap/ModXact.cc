@@ -1126,9 +1126,13 @@ bool Adaptation::Icap::ModXact::expectIcapTrailers() const
     String trailers;
     const bool promisesToSendTrailer = icapReply->header.getByIdIfPresent(Http::HdrType::TRAILER, &trailers);
     const bool supportsTrailers = icapReply->header.hasListMember(Http::HdrType::ALLOW, "trailers", ',');
-    // ICAP Trailer specs require us to reject transactions having either Trailer
-    // header or Allow:trailers
-    Must((promisesToSendTrailer == supportsTrailers) || (!promisesToSendTrailer && supportsTrailers));
+
+    // ICAP Trailer extension specification says that "a client receiving a
+    // Trailer header field without Allow/trailers in a response MAY treat the
+    // response as syntactically malformed", and that is how we treat it here.
+    if (promisesToSendTrailer && !supportsTrailers)
+        throw TextException("ICAP response with an unsupported trailer", Here());
+
     if (promisesToSendTrailer && !trailers.size())
         debugs(93, DBG_IMPORTANT, "ERROR: ICAP Trailer response header field must not be empty (salvaged)");
     return promisesToSendTrailer;
@@ -1566,8 +1570,11 @@ void Adaptation::Icap::ModXact::makeUsernameHeader(const HttpRequest *request, M
 
     if (value) {
         if (TheConfig.client_username_encode) {
+            const auto valueLen = strlen(value);
+            if (valueLen > MAX_LOGIN_SZ)
+                throw TextException("username too long for X-Client-Username header", Here());
             char base64buf[base64_encode_len(MAX_LOGIN_SZ)];
-            size_t resultLen = base64_encode_update(&ctx, base64buf, strlen(value), reinterpret_cast<const uint8_t*>(value));
+            size_t resultLen = base64_encode_update(&ctx, base64buf, valueLen, reinterpret_cast<const uint8_t*>(value));
             resultLen += base64_encode_final(&ctx, base64buf+resultLen);
             buf.appendf("%s: %.*s\r\n", TheConfig.client_username_header, (int)resultLen, base64buf);
         } else

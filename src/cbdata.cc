@@ -23,8 +23,6 @@
 #include <map>
 #endif
 
-static int cbdataCount = 0;
-
 /**
  * Manage a set of registered callback data pointers.
  * One of the easiest ways to make Squid coredump is to issue a
@@ -169,7 +167,6 @@ cbdataInternalAlloc(cbdata_type type)
     c->valid = 1;
     c->locks = 0;
     c->cookie = (long) c ^ cbdata::Cookie;
-    ++cbdataCount;
     debugs(45, 9, "Allocating " << p);
     return p;
 }
@@ -183,7 +180,6 @@ cbdataRealFree(cbdata *c)
     void *p = (void *)&c->data;
 #endif
 
-    --cbdataCount;
     debugs(45, 9, "Freeing " << p);
 
 #if WITH_VALGRIND

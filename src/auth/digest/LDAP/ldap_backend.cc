@@ -73,7 +73,6 @@ static int searchscope = LDAP_SCOPE_SUBTREE;
 static int persistent = 0;
 static int noreferrals = 0;
 static int port = LDAP_PORT;
-static int strip_nt_domain = 0;
 static int aliasderef = LDAP_DEREF_NEVER;
 #if defined(NETSCAPE_SSL)
 static char *sslpath = nullptr;
@@ -486,7 +485,7 @@ LDAPArguments(int argc, char **argv)
             if (port == LDAP_PORT)
                 port = LDAPS_PORT;
 #else
-            fprintf(stderr, PROGRAM_NAME " ERROR: -E unsupported with this LDAP library\n");
+            fprintf(stderr, PROGRAM_NAME " ERROR: -S unsupported with this LDAP library\n");
             return 1;
 #endif
             break;
@@ -555,9 +554,6 @@ LDAPArguments(int argc, char **argv)
         case 'd':
             debug_enabled = 1;
             break;
-        case 'E':
-            strip_nt_domain = 1;
-            break;
         default:
             fprintf(stderr, PROGRAM_NAME " ERROR: Unknown command line option '%c'\n", option);
             return 1;
@@ -602,7 +598,7 @@ LDAPArguments(int argc, char **argv)
         fprintf(stderr, "\t-p port\t\t\t\t\tLDAP server port (defaults to %d)\n", LDAP_PORT);
         fprintf(stderr, "\t-P\t\t\t\t\tpersistent LDAP connection\n");
 #if defined(NETSCAPE_SSL)
-        fprintf(stderr, "\t-E sslcertpath\t\t\t\tenable LDAP over SSL\n");
+        fprintf(stderr, "\t-S sslcertpath\t\t\t\tenable LDAP over SSL\n");
 #endif
         fprintf(stderr, "\t-c timeout\t\t\t\tconnect timeout\n");
         fprintf(stderr, "\t-t timelimit\t\t\t\tsearch time limit\n");
@@ -612,7 +608,6 @@ LDAPArguments(int argc, char **argv)
         fprintf(stderr, "\t-v 2|3\t\t\t\t\tLDAP version\n");
         fprintf(stderr, "\t-Z\t\t\t\t\tTLS encrypt the LDAP connection, requires\n\t\t\t\tLDAP version 3\n");
 #endif
-        fprintf(stderr, "\t-S\t\t\t\t\tStrip NT domain from usernames\n");
         fprintf(stderr, "\n");
         fprintf(stderr, "\tIf you need to bind as a user to perform searches then use the\n\t-D binddn -w bindpasswd or -D binddn -W secretfile options\n\n");
         return -1;

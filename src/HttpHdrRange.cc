@@ -17,6 +17,8 @@
 #include "Store.h"
 #include "StrList.h"
 
+#include <limits>
+
 /*
  *    Currently only byte ranges are supported
  *
@@ -96,8 +98,9 @@ HttpHdrRangeSpec::parseInit(const char *field, int flen)
                     return false;
                 }
 
+                // prevent `last_pos + 1` overflows
                 if (last_pos == std::numeric_limits<decltype(last_pos)>::max()) {
-                    debugs(64, 2, "unsupported huge last-byte-pos range-spec near: " << field);
+                    debugs(64, 2, "unsupported (last-byte-pos too large) range-spec near: " << field);
                     return false;
                 }
 
