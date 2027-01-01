@@ -21,11 +21,13 @@ class TestHttpReply : public CPPUNIT_NS::TestFixture
     CPPUNIT_TEST_SUITE(TestHttpReply);
     CPPUNIT_TEST(testSanityCheckFirstLine);
     CPPUNIT_TEST(testOlderThan);
+    CPPUNIT_TEST(testSupplyMissingDate);
     CPPUNIT_TEST_SUITE_END();
 
 protected:
     void testSanityCheckFirstLine();
     void testOlderThan();
+    void testSupplyMissingDate();
 };
 
 CPPUNIT_TEST_SUITE_REGISTRATION( TestHttpReply );
@@ -244,18 +246,66 @@ TestHttpReply::testOlderThan()
     CPPUNIT_ASSERT(!older->olderThan(older.getRaw()));
     CPPUNIT_ASSERT(!older->olderThan(nullptr));
 
-    // a reply without a Date value is not older than any other reply
+    // the Epoch is a valid Date value
+    const auto epoch = ParseReply("HTTP/1.1 200 OK\r\nDate: Thu, 01 Jan 1970 00:00:00 GMT\r\n\r\n");
+    CPPUNIT_ASSERT_EQUAL(static_cast<time_t>(0), epoch->date);
+    CPPUNIT_ASSERT(epoch->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(!older->olderThan(epoch.getRaw()));
+    CPPUNIT_ASSERT(!epoch->olderThan(epoch.getRaw()));
+
+    // a reply without a Date value is older than any reply that has one
     const auto dateless = ParseReply("HTTP/1.1 200 OK\r\nServer: test\r\n\r\n");
     CPPUNIT_ASSERT(dateless->date < 0);
-    CPPUNIT_ASSERT(!dateless->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(dateless->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(dateless->olderThan(epoch.getRaw()));
     CPPUNIT_ASSERT(!older->olderThan(dateless.getRaw()));
+    CPPUNIT_ASSERT(!epoch->olderThan(dateless.getRaw()));
     CPPUNIT_ASSERT(!dateless->olderThan(dateless.getRaw()));
+    CPPUNIT_ASSERT(!dateless->olderThan(nullptr));
 
     // same for a reply with a malformed Date value
     const auto malformed = ParseReply("HTTP/1.1 200 OK\r\nDate: 1994-11-06T08:49:37Z\r\n\r\n");
     CPPUNIT_ASSERT(malformed->date < 0);
-    CPPUNIT_ASSERT(!malformed->olderThan(older.getRaw()));
+    CPPUNIT_ASSERT(malformed->olderThan(older.getRaw()));
     CPPUNIT_ASSERT(!older->olderThan(malformed.getRaw()));
+    CPPUNIT_ASSERT(!malformed->olderThan(dateless.getRaw()));
+}
+
+void
+TestHttpReply::testSupplyMissingDate()
+{
+    const auto stored = ParseReply("HTTP/1.1 200 OK\r\nDate: Sun, 06 Nov 1994 08:49:37 GMT\r\n\r\n");
+    const auto receptionTime = stored->date + 10;
+
+    // adds a missing Date header field
+    const auto dateless = ParseReply("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\n\r\n");
+    CPPUNIT_ASSERT(!dateless->header.has(Http::HdrType::DATE));
+    CPPUNIT_ASSERT(dateless->olderThan(stored.getRaw()));
+    dateless->supplyMissingDate(receptionTime);
+    CPPUNIT_ASSERT_EQUAL(receptionTime, dateless->date);
+    CPPUNIT_ASSERT_EQUAL(receptionTime, dateless->header.getTime(Http::HdrType::DATE));
+    CPPUNIT_ASSERT_EQUAL(receptionTime + 60, dateless->expires);
+    CPPUNIT_ASSERT(!dateless->olderThan(stored.getRaw()));
+    CPPUNIT_ASSERT(stored->olderThan(dateless.getRaw()));
+
+    // replaces a Date header field that has a malformed value
+    const auto malformed = ParseReply("HTTP/1.1 200 OK\r\nDate: 1994-11-06T08:49:37Z\r\n\r\n");
+    CPPUNIT_ASSERT(malformed->header.has(Http::HdrType::DATE));
+    CPPUNIT_ASSERT(malformed->date < 0);
+    malformed->supplyMissingDate(receptionTime);
+    CPPUNIT_ASSERT_EQUAL(receptionTime, malformed->date);
+    CPPUNIT_ASSERT_EQUAL(receptionTime, malformed->header.getTime(Http::HdrType::DATE));
+    CPPUNIT_ASSERT(!malformed->olderThan(stored.getRaw()));
+
+    // keeps a valid Date value, including the Epoch
+    const auto originalDate = stored->date;
+    stored->supplyMissingDate(receptionTime);
+    CPPUNIT_ASSERT_EQUAL(originalDate, stored->date);
+    CPPUNIT_ASSERT_EQUAL(originalDate, stored->header.getTime(Http::HdrType::DATE));
+
+    const auto epoch = ParseReply("HTTP/1.1 200 OK\r\nDate: Thu, 01 Jan 1970 00:00:00 GMT\r\n\r\n");
+    epoch->supplyMissingDate(receptionTime);
+    CPPUNIT_ASSERT_EQUAL(static_cast<time_t>(0), epoch->date);
 }
 
 int
