@@ -188,6 +188,7 @@ httpHdrContRangeParseInit(HttpHdrContRange * range, const char *str)
         return 0;
     }
 
+    // Try to ensure that other Squid components safely handle this Range value:
     // Store I/O adds partial content offsets to the size of various objects and
     // buffers (e.g., Store metadata, serialized HTTP headers, mem_node::data,
     // and Store I/O buffer). Most such sums do not check for overflows, so we
