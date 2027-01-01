@@ -310,7 +310,10 @@ clientReplyContext::processExpired()
                                  http->log_uri, http->request->flags, http->request->method);
         /* NOTE, don't call StoreEntry->lock(), storeCreateEntry() does it */
 
+        // Do not let others collapse on a revalidation request with
+        // credentials; see createStoreEntry().
         if (collapsingAllowed && mayInitiateCollapsing() &&
+                !http->request->flags.auth &&
                 Store::Root().allowCollapsing(entry, http->request->flags, http->request->method)) {
             debugs(88, 5, "allow other revalidation requests to collapse on " << *entry);
             collapsedRevalidation = crInitiator;
@@ -2085,8 +2088,13 @@ clientReplyContext::createStoreEntry(const HttpRequestMethod& m, RequestFlags re
     // Make entry collapsible ASAP, to increase collapsing chances for others,
     // TODO: every must-revalidate and similar request MUST reach the origin,
     // but do we have to prohibit others from collapsing on that request?
+    //
+    // A response to a request with credentials may be reusable only after
+    // revalidation (RFC 9111 section 3.5), but collapsed requests skip
+    // freshness checks. Do not let others collapse on such a request.
     if (reqFlags.cachable &&
             !reqFlags.needValidation &&
+            !reqFlags.auth &&
             (m == Http::METHOD_GET || m == Http::METHOD_HEAD) &&
             mayInitiateCollapsing()) {
         // make the entry available for future requests now

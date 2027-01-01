@@ -7344,6 +7344,12 @@ DOC_START
        is currently disabled for Squid instances containing SMP-aware
        disk or memory caches and for Vary-controlled cached objects.
 
+       Squid does not collapse requests on a request with credentials
+       (e.g., a request with an Authorization header field): A response
+       to such a request may be reusable only after revalidation. A
+       request with credentials may still collapse on a request without
+       them.
+
        A response reused by the collapsed request is deemed fresh in that
        request processing context -- Squid does not apply refresh_pattern and
        internal freshness validation checks to collapsed transactions. Squid
