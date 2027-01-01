@@ -10166,6 +10166,10 @@ DOC_START
 	For security and stability reasons Squid can check
 	hostnames for Internet standard RFC compliance. If you want
 	Squid to perform these checks turn this directive on.
+
+	Squid always checks host names received in DNS PTR records.
+	For those names, this directive only determines whether
+	allow_underscore is honored.
 DOC_END
 
 NAME: allow_underscore
@@ -10177,6 +10181,7 @@ DOC_START
 	but nevertheless used by many sites. Set this to off if you want
 	Squid to be strict about the standard.
 	This check is performed only when check_hostnames is set to on.
+	It applies to host names in URLs and in DNS PTR records.
 DOC_END
 
 NAME: dns_retransmit_interval
