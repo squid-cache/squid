@@ -1093,8 +1093,10 @@ static const char *getSubjectEntry(X509 *x509, int nid)
         return nullptr;
 
     const auto nm = X509_get_subject_name(x509);
-    if (!nm)
+    if (!nm) {
+        debugs(83, 3, "missing certificate subject name");
         return nullptr;
+    }
 
     // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
     const auto pos = X509_NAME_get_index_by_NID(nm, nid, -1);
