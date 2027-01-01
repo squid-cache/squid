@@ -4279,7 +4279,9 @@ DOC_START
 		an object must first be cached on disk and then hit
 		a second time before cached in memory.
 
-	network	Only objects fetched from network is kept in memory
+	network	Only objects fetched from the network are kept in memory.
+
+	never	No objects are kept in memory.
 DOC_END
 
 NAME: memory_replacement_policy
