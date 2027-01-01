@@ -29,7 +29,7 @@ using ::Parser::InsufficientInput;
 class ChunkExtensionValueParser
 {
 public:
-    typedef ::Parser::Tokenizer Tokenizer;
+    using Tokenizer = Http::Tokenizer;
 
     /// extracts and ignores the value of a named extension
     static void Ignore(Tokenizer &tok, const SBuf &extName);
