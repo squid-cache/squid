@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -140,16 +140,7 @@ Http::One::RequestParser::RequestTargetCharacters()
 bool
 Http::One::RequestParser::parseUriField(Tokenizer &tok)
 {
-    /* Arbitrary 64KB URI upper length limit.
-     *
-     * Not quite as arbitrary as it seems though. Old SquidString objects
-     * cannot store strings larger than 64KB, so we must limit until they
-     * have all been replaced with SBuf.
-     *
-     * Not that it matters but RFC 7230 section 3.1.1 requires (RECOMMENDED)
-     * at least 8000 octets for the whole line, including method and version.
-     */
-    const size_t maxUriLength = static_cast<size_t>((64*1024)-1);
+    const auto maxUriLength = String::RawSizeMaxXXX();
 
     SBuf uriFound;
     if (!tok.prefix(uriFound, RequestTargetCharacters())) {

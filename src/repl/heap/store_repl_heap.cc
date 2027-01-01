@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -27,8 +27,6 @@
 #include <queue>
 
 REMOVALPOLICYCREATE createRemovalPolicy_heap;
-
-static int nr_heap_policies = 0;
 
 struct HeapPolicyData {
     void setPolicyNode (StoreEntry *, void *) const;
@@ -338,9 +336,6 @@ createRemovalPolicy_heap(wordlist * args)
     policy->WalkInit = heap_walkInit;
 
     policy->PurgeInit = heap_purgeInit;
-
-    /* Increase policy usage count */
-    nr_heap_policies += 0;
 
     return policy;
 }

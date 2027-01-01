@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -14,6 +14,8 @@
 #include "enums.h"
 #include "HttpHdrContRange.h"
 #include "HttpHeaderTools.h"
+
+#include <limits>
 
 /*
  *    Currently only byte ranges are supported
@@ -86,9 +88,15 @@ httpHdrRangeRespSpecParseInit(HttpHdrRangeSpec * spec, const char *field, int fl
         return 0;
     }
 
+    // prevent `last_pos + 1` overflows
+    if (last_pos == std::numeric_limits<decltype(last_pos)>::max()) {
+        debugs(68, 2, "unsupported (last-byte-pos too large) resp-range-spec near: '" << field << "'");
+        return 0;
+    }
+
     spec->length = size_diff(last_pos + 1, spec->offset);
 
-    /* we managed to parse, check if the result makes sence */
+    /* we managed to parse, check if the result makes sense */
     if (spec->length <= 0) {
         debugs(68, 2, "invalid range (" << spec->offset << " += " <<
                (long int) spec->length << ") in resp-range-spec near: '" << field << "'");

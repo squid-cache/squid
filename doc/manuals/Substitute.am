@@ -1,4 +1,4 @@
-## Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -8,7 +8,7 @@
 ## DEFAULT_MIME_TABLE      = $(sysconfdir)/mime.conf
 ## DEFAULT_ERROR_DIR       = $(datadir)/errors
 
-SUBSTITUTE=sed "\
+SUBSTITUTE=$(SED) "\
 	s%@DEFAULT_ERROR_DIR@%$(DEFAULT_ERROR_DIR)%g;\
 	s%@DEFAULT_MIME_TABLE@%$(DEFAULT_MIME_TABLE)%g;\
 	s%@DEFAULT_SSL_CRTD@%$(DEFAULT_SSL_CRTD)%g;\

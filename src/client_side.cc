@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -78,6 +78,7 @@
 #include "comm/TcpAcceptor.h"
 #include "comm/Write.h"
 #include "CommCalls.h"
+#include "compat/socket.h"
 #include "debug/Messages.h"
 #include "error/ExceptionErrorDetail.h"
 #include "errorpage.h"
@@ -94,7 +95,6 @@
 #include "http/one/TeChunkedParser.h"
 #include "http/Stream.h"
 #include "HttpHdrContRange.h"
-#include "HttpHeaderTools.h"
 #include "HttpReply.h"
 #include "HttpRequest.h"
 #include "internal.h"
@@ -735,7 +735,7 @@ clientPackRangeHdr(const HttpReplyPointer &rep, const HttpHdrRangeSpec * spec, S
 /** returns expected content length for multi-range replies
  * note: assumes that httpHdrRangeCanonize has already been called
  * warning: assumes that HTTP headers for individual ranges at the
- *          time of the actuall assembly will be exactly the same as
+ *          time of the actual assembly will be exactly the same as
  *          the headers when clientMRangeCLen() is called */
 int64_t
 ClientHttpRequest::mRangeCLen() const
@@ -1081,7 +1081,7 @@ prepareAcceleratedURL(ConnStateData * conn, const Http1::RequestParserPointer &h
 
     /* BUG: Squid cannot deal with '*' URLs (RFC2616 5.1.2) */
 
-    // XXX: re-use proper URL parser for this
+    // XXX: reuse proper URL parser for this
     SBuf url = hp->requestUri(); // use full provided URI if we abort
     do { // use a loop so we can break out of it
         ::Parser::Tokenizer tok(url);
@@ -1300,6 +1300,15 @@ ConnStateData::parseHttpRequest(const Http1::RequestParserPointer &hp)
         return abortRequestParsing("error:method-not-allowed");
     }
 
+    /* deny CONNECT via intercepted ports */
+    if (hp->method() == Http::METHOD_CONNECT && port != nullptr && port->flags.isIntercepted()) {
+        debugs(33, 2, "WARNING: Rejecting CONNECT request received on " << transferProtocol << " intercepting port " << port->s.port());
+        static const auto d = MakeNamedErrorDetail("INTERCEPTED_CONNECT");
+        updateError(ERR_NONE, d); // buildHttpRequest() sets ERR_UNSUP_REQ based on parseStatusCode set below
+        hp->parseStatusCode = Http::scMethodNotAllowed;
+        return abortRequestParsing("error:method-not-allowed");
+    }
+
     /* HTTP/2 connection magic prefix starts with "PRI ".
      * Deny "PRI" method if used in HTTP/1.x or 0.9 versions.
      * If seen it signals a broken client or proxy has corrupted the traffic.
@@ -1504,6 +1513,7 @@ bool ConnStateData::serveDelayedError(Http::Stream *context)
                 const Security::ErrorDetail::Pointer errDetail = new Security::ErrorDetail(
                     SQUID_X509_V_ERR_DOMAIN_MISMATCH,
                     srvCert, nullptr);
+                err->detailError(errDetail);
                 updateError(ERR_SECURE_CONNECT_FAIL, errDetail);
                 repContext->setReplyToError(request->method, err);
                 assert(context->http->out.offset == 0);
@@ -2026,7 +2036,7 @@ ConnStateData::handleChunkedRequestBody()
         return ERR_INVALID_REQ;
     }
 
-    debugs(33, 7, "need more chunked data" << *bodyPipe->status());
+    debugs(33, 7, "need more chunked data" << bodyPipe->status());
     return ERR_NONE;
 }
 
@@ -2090,7 +2100,7 @@ ConnStateData::requestTimeout(const CommTimeoutCbParams &io)
     * Just close the connection to not confuse browsers
     * using persistent connections. Some browsers open
     * a connection and then do not use it until much
-    * later (presumeably because the request triggering
+    * later (presumably because the request triggering
     * the open has already been completed on another
     * connection)
     */
@@ -2135,7 +2145,7 @@ ConnStateData::start()
             (transparent() || port->disable_pmtu_discovery == DISABLE_PMTU_ALWAYS)) {
 #if defined(IP_MTU_DISCOVER) && defined(IP_PMTUDISC_DONT)
         int i = IP_PMTUDISC_DONT;
-        if (setsockopt(clientConnection->fd, SOL_IP, IP_MTU_DISCOVER, &i, sizeof(i)) < 0) {
+        if (xsetsockopt(clientConnection->fd, SOL_IP, IP_MTU_DISCOVER, &i, sizeof(i)) < 0) {
             int xerrno = errno;
             debugs(33, 2, "WARNING: Path MTU discovery disabling failed on " << clientConnection << " : " << xstrerr(xerrno));
         }
@@ -2324,7 +2334,7 @@ clientNegotiateSSL(int fd, void *data)
 #elif (ALLOW_ALWAYS_SSL_SESSION_DETAIL == 1)
 
             /* When using gcc 3.3.x and OpenSSL 0.9.7x sometimes a compile error can occur here.
-            * This is caused by an unpredicatble gcc behaviour on a cast of the first argument
+            * This is caused by an unpredictable gcc behaviour on a cast of the first argument
             * of PEM_ASN1_write(). For this reason this code section is disabled. To enable it,
             * define ALLOW_ALWAYS_SSL_SESSION_DETAIL=1.
             * Because there are two possible usable cast, if you get an error here, try the other
@@ -2604,7 +2614,7 @@ void ConnStateData::buildSslCertGenerationParams(Ssl::CertificateProperties &cer
                 else if (ca->alg == Ssl::algSetValidBefore)
                     certProperties.setValidBefore = true;
 
-                debugs(33, 5, "Matches certificate adaptation aglorithm: " <<
+                debugs(33, 5, "Matches certificate adaptation algorithm: " <<
                        alg << " param: " << (param ? param : "-"));
             }
         }
@@ -2780,7 +2790,7 @@ ConnStateData::switchToHttps(ClientHttpRequest *http, Ssl::BumpMode bumpServerMo
     // established CONNECT tunnel with the client or an intercepted TCP (and
     // presumably TLS) connection from the client. Expect TLS Client Hello.
     const auto insideConnectTunnel = receivedFirstByte_;
-    debugs(33, 5, (insideConnectTunnel ? "post-CONNECT " : "raw TLS ") << clientConnection);
+    debugs(33, 5, (insideConnectTunnel ? "post-CONNECT " : "raw TLS ") << clientConnection << " with " << inBuf.length() << " buffered bytes");
 
     tlsConnectHostOrIp = request->url.hostOrIp();
     tlsConnectPort = request->url.port();
@@ -2807,9 +2817,18 @@ ConnStateData::switchToHttps(ClientHttpRequest *http, Ssl::BumpMode bumpServerMo
     // commSetConnTimeout() was called for this request before we switched.
     // Fix timeout to request_start_timeout
     resetReadTimeout(Config.Timeout.request_start_timeout);
-    // Also reset receivedFirstByte_ flag to allow this timeout work in the case we have
-    // a bumbed "connect" request on non transparent port.
-    receivedFirstByte_ = false;
+
+    if (insideConnectTunnel) {
+        // receivedFirstByte_ drives read timeout decisions. Reset it here
+        // because we use the same request_start_timeout for the very first TCP
+        // byte and the first [presumably TLS] byte insideConnectTunnel. The new
+        // value is not just `false` because we want to accommodate rare clients
+        // that send post-CONNECT bytes without waiting for our CONNECT reply.
+        receivedFirstByte_ = !inBuf.isEmpty();
+    } else {
+        Assure(!receivedFirstByte_);
+    }
+
     // Get more data to peek at Tls
     parsingTlsHandshake = true;
 
@@ -2819,6 +2838,7 @@ ConnStateData::switchToHttps(ClientHttpRequest *http, Ssl::BumpMode bumpServerMo
     if (insideConnectTunnel)
         preservingClientData_ = shouldPreserveClientData();
 
+    // XXX: If receivedFirstByte_ is true, we should parse what we have first.
     readSomeData();
 }
 
@@ -2827,8 +2847,6 @@ ConnStateData::parseTlsHandshake()
 {
     Must(parsingTlsHandshake);
 
-    assert(!inBuf.isEmpty());
-    receivedFirstByte();
     fd_note(clientConnection->fd, "Parsing TLS handshake");
 
     // stops being nil if we fail to parse the handshake
@@ -2836,9 +2854,18 @@ ConnStateData::parseTlsHandshake()
 
     try {
         if (!tlsParser.parseHello(inBuf)) {
-            // need more data to finish parsing
-            readSomeData();
-            return;
+            debugs(33, 5, "need more data; buffered TLS handshake bytes: " << inBuf.length());
+
+            // Keep in sync with a similar check in parseRequests().
+            Assure(isOpen());
+            if (!commIsHalfClosed(clientConnection->fd)) {
+                readSomeData();
+                return;
+            }
+
+            static const auto d = MakeNamedErrorDetail("TLS_ACCEPT_HALF_CLOSURE");
+            parseErrorDetails = d;
+            // fall through to error handling
         }
     }
     catch (const TextException &ex) {

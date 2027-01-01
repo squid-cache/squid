@@ -1,4 +1,4 @@
-## Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -798,8 +798,8 @@ IF HAVE_AUTH_MODULE_BASIC
 		forced to lower case before user credentials are checked or stored.
 
 		Most user databases are case insensitive, allowing the same username to be
-		spelled using both lower and upper case letters. For such databases, any
-		casesenstive setting should work, but forcing usernames to lower case may
+		spelled using both lower and upper case letters. For such databases,
+		either setting should work, but forcing usernames to lower case may
 		still make a big difference for Squid internal caches like those used by
 		an external ACL with %un logformat code in FORMAT and a user_max_ip ACL.
 
@@ -1217,24 +1217,13 @@ ENDIF
 	acl aclname dstdomain [-n] .foo.com ...
 	  # Destination server from URL [fast]
 	acl aclname srcdom_regex [-i] \.foo\.com ...
-	  # regex matching client name [slow]
+	  # POSIX extended regex matching client name [slow]
 	acl aclname dstdom_regex [-n] [-i] \.foo\.com ...
-	  # regex matching server [fast]
+	  # POSIX extended regex matching server [fast]
 	  #
 	  # For dstdomain and dstdom_regex a reverse lookup is tried if a IP
 	  # based URL is used and no match is found. The name "none" is used
 	  # if the reverse lookup fails.
-
-	acl aclname src_as number ...
-	acl aclname dst_as number ...
-	  # [fast]
-	  # Except for access control, AS numbers can be used for
-	  # routing of requests to specific caches. Here's an
-	  # example for routing all requests for AS#1241 and only
-	  # those to mycache.mydomain.net:
-	  # acl asexample dst_as 1241
-	  # cache_peer_access mycache.mydomain.net allow asexample
-	  # cache_peer_access mycache_mydomain.net deny all
 
 	acl aclname peername myPeer ...
 	acl aclname peername_regex [-i] regex-pattern ...
@@ -1255,11 +1244,57 @@ ENDIF
 	  #  h1:m1 must be less than h2:m2
 
 	acl aclname url_regex [-i] ^http:// ...
-	  # regex matching on whole URL [fast]
+	  # POSIX extended regex matching on whole URL [fast]
+	  #
+	  # If request URL contains only valid pct-encoded triplets (RFC 3986)
+	  # other than %00, then all of them are decoded before matching (e.g.,
+	  # `%25` triplet is replaced with a single `%` character). If request URL
+	  # contains at least one `%00` triplet or at least one `%` character that
+	  # does not start a valid pct-encoded triplet (e.g., `%%`, `%X`, or `%2Y`),
+	  # then the URL is not decoded at all (i.e. the raw request URL is used for
+	  # matching).
+	  #
+	  # ACL parameters are not decoded.
+	  #
+	  # The following examples use `%66` encoding of `f`, `%25` encoding of `%`,
+	  # and an invalid `%HH` triplet:
+	  #
+	  # * `url_regex foo` matches    `http://example.com/foo/`
+	  # * `url_regex foo` matches    `http://example.com/%66oo/`
+	  # * `url_regex foo` mismatches `http://example.com/%66oo/%HH`
+	  # * `url_regex %66` mismatches `http://example.com/%66oo/`
+	  # * `url_regex %66` matches    `http://example.com/%66oo/%HH`
+	  # * `url_regex %HH` matches    `http://example.com/%25HH`
+	  #
+	  # The last example demonstrates that it is not possible to use url_regex
+	  # for a reliable detection of requests with URLs that Squid does not
+	  # decode: While `url_regex %HH` does match some of those requests, it
+	  # also matches a successfully decoded URL in that last example.
+	  #
+	  # When the server returns prohibited content for the URL that Squid does
+	  # not decode (e.g., when the server ignores some `?f=foo.exe,q=%HH` query
+	  # parameters), it may be impractical to ban access to some server content
+	  # while allowing access to the same server in other cases. See
+	  # urlpath_regex ACL for more details.
+
 	acl aclname urllogin [-i] [^a-zA-Z0-9] ...
-	  # regex matching on URL login field
+	  # POSIX extended regex matching on URL login field [fast]
+	  #
+	  # This ACL does not match requests with a URL that lacks a login field.
+	  #
+	  # This ACL handles RFC 3986 pct-encoded triplets in the login field as
+	  # url_regex ACL handles those triplets in the entire request URL.
+
 	acl aclname urlpath_regex [-i] \.gif$ ...
-	  # regex matching on URL path [fast]
+	  # POSIX extended regex matching on URL path [fast]
+	  #
+	  # Unlike url_regex, this ACL does not decode RFC 3986 pct-encoded triplets
+	  # before checking whether the URL path matches the configured regex.
+	  #
+	  # Since servers usually decode request URLs, it may be impractical to use
+	  # this non-decoding ACL to ban access to some server content while
+	  # allowing access to other URLs on the same server because there are `2^n`
+	  # different ways to encode an `n`-letter keyword.
 
 	acl aclname port 80 70 21 0-1024 ...
 	  # destination TCP port (or port range) of the request [fast]
@@ -1279,11 +1314,12 @@ ENDIF
 	acl aclname http_status 200 301 500- 400-403 ...
 	  # status code in reply [fast]
 
-	acl aclname browser [-i] regexp ...
-	  # pattern match on User-Agent header (see also req_header below) [fast]
+	acl aclname browser [-i] regex ...
+	  # POSIX extended regex match on User-Agent header
+	  # (see also req_header below) [fast]
 
-	acl aclname referer_regex [-i] regexp ...
-	  # pattern match on Referer header [fast]
+	acl aclname referer_regex [-i] regex ...
+	  # POSIX extended regex match on Referer header [fast]
 	  # Referer is highly unreliable, so use with care
 
 	acl aclname proxy_auth [-i] username ...
@@ -1297,8 +1333,8 @@ ENDIF
 	  # their parameter syntax and username matching algorithm.
 
 	acl aclname proxy_auth_regex [-i] username_pattern ...
-	  # perform http authentication challenge to the client and regex match
-	  # supplied username [slow]
+	  # perform http authentication challenge to the client and
+	  # POSIX extended regex match on supplied username [slow]
 	  #
 	  # Will use proxy authentication in forward-proxy scenarios, and plain
 	  # http authentication in reverse-proxy scenarios
@@ -1346,19 +1382,19 @@ ENDIF
 	  # or ratio of matches:non-matches (3:5).
 
 	acl aclname req_mime_type [-i] mime-type ...
-	  # regex match against the mime type of the request generated
+	  # POSIX extended regex match against the mime type of the request generated
 	  # by the client. Can be used to detect file upload or some
 	  # types HTTP tunneling requests [fast]
 	  # NOTE: This does NOT match the reply. You cannot use this
 	  # to match the returned file type.
 
 	acl aclname req_header header-name [-i] any\.regex\.here
-	  # regex match against any of the known request headers.  May be
+	  # POSIX extended regex match against any of the known request headers.  May be
 	  # thought of as a superset of "browser", "referer" and "mime-type"
 	  # ACL [fast]
 
 	acl aclname rep_mime_type [-i] mime-type ...
-	  # regex match against the mime type of the reply received by
+	  # POSIX extended regex match against the mime type of the reply received by
 	  # squid. Can be used to detect file download or some
 	  # types HTTP tunneling requests. [fast]
 	  # NOTE: This has no effect in http_access rules. It only has
@@ -1366,7 +1402,7 @@ ENDIF
 	  # http_reply_access.
 
 	acl aclname rep_header header-name [-i] any\.regex\.here
-	  # regex match against any of the known reply headers. May be
+	  # POSIX extended regex match against any of the known reply headers. May be
 	  # thought of as a superset of "browser", "referer" and "mime-type"
 	  # ACLs [fast]
 
@@ -1390,7 +1426,7 @@ ENDIF
 	  # syntax and username matching algorithm.
 
 	acl aclname ext_user_regex [-i] username_pattern ...
-	  # regex match on username returned by external acl helper [slow]
+	  # POSIX extended regex match on username returned by external acl helper [slow]
 
 	acl aclname tag tagvalue ...
 	  # string match on tag returned by external acl helper [fast]
@@ -1503,14 +1539,21 @@ ENDIF
 	  # Matches transaction's initiator [fast]
 	  #
 	  # Supported initiators are:
-	  #  certificate-fetching: matches transactions fetching
-	  #     a missing intermediate TLS certificate
+	  #
+	  #  certificate-fetching: Matches internal transactions fetching a missing
+	  #     intermediate TLS certificate. These transactions have a
+	  #     Squid-generated request for a URL extracted from the Authority
+	  #     Information Access X.509 certificate extension (AIA; RFC 5280).
+	  #     These transactions are not associated with client-to-Squid
+	  #     connections but go through the usual post-parsing request processing
+	  #     steps, including `http_access` controls and `cache_peer` selection.
+	  #     Squid has no built-in AIA-specific access or forwarding rules.
+	  #
 	  #  cache-digest: matches transactions fetching Cache Digests
 	  #     from a cache_peer
 	  #  htcp: matches HTCP requests from peers
 	  #  icp: matches ICP requests to peers
 	  #  icmp: matches ICMP RTT database (NetDB) requests to peers
-	  #  asn: matches asns db requests
 	  #  internal: matches any of the above
 	  #  client: matches transactions containing an HTTP or FTP
 	  #     client request received at a Squid *_port
@@ -1641,7 +1684,7 @@ IF USE_OPENSSL
 	  # connection, this target is the destination IP address).
 
 	acl aclname ssl::server_name_regex [-i] \.foo\.com ...
-	  # regex matches server name obtained from various sources [fast]
+	  # POSIX extended regex matches server name obtained from various sources [fast]
 	  #
 	  # See ssl::server_name for details, including IPv6 address formatting
 	  # caveats. Use case-insensitive matching (i.e. -i option) to reduce
@@ -1697,7 +1740,6 @@ ENDIF
 
 	Examples:
 		acl macaddress arp 09:00:2b:23:45:67
-		acl myexample dst_as 1241
 		acl password proxy_auth REQUIRED
 		acl fileupload req_mime_type -i ^multipart/form-data$
 		acl javascript rep_mime_type -i ^application/x-javascript$
@@ -1918,10 +1960,23 @@ LOC: Config.accessList.http
 DEFAULT_IF_NONE: deny all
 DEFAULT_DOC: Deny, unless rules exist in squid.conf.
 DOC_START
-	Allowing or Denying access based on defined access lists
+	Controls HTTP and FTP requests access to this Squid instance.
 
-	To allow or deny a message received on an HTTP, HTTPS, or FTP port:
 	http_access allow|deny [!]aclname ...
+
+	This directive applies to parsed requests received on an `http_port`,
+	`https_port`, or `ftp_port`, fake HTTP CONNECT requests representing
+	intercepted TLS connections (see `ssl_bump` directive, where available), and
+	internally-generated X.509 certificate-fetching requests (look for "AIA" in
+	`transaction_initiator` ACL documentation).
+
+	This directive does not apply to requests received from a REQMOD adaptation
+	service. Use `adapted_http_access` directive to control those requests.
+
+	This directive does not apply to internally-generated Cache Digests and
+	NetDB `cache_peer` requests. Those requests are deemed allowed when enabled
+	by the corresponding `cache_peer` configuration (they are enabled by
+	default; see `no-digest` and `no-netdb-exchange` options).
 
 	NOTE on default values:
 
@@ -2049,22 +2104,24 @@ LOC: Config.accessList.htcp
 DEFAULT: none
 DEFAULT_DOC: Deny, unless rules exist in squid.conf.
 DOC_START
-	Allowing or Denying access to the HTCP port based on defined
-	access lists
+	Controls whether HTCP TST requests received on htcp_port are allowed.
 
 	htcp_access  allow|deny [!]aclname ...
 
-	See also htcp_clr_access for details on access control for
-	cache purge (CLR) HTCP messages.
+	This directive does not control whether HTCP CLR requests are allowed.
+	Use htcp_clr_access directive for that.
+
+	This directive does not control whether HTCP requests with other opcodes
+	are allowed (e.g., NOP, MON, and SET). Squid ignores those HTCP requests.
 
 	NOTE: The default if no htcp_access lines are present is to
-	deny all traffic. This default may cause problems with peers
+	deny all HTCP TST traffic. This default may cause problems with peers
 	using the htcp option.
 
 	This clause only supports fast acl types.
 	See https://wiki.squid-cache.org/SquidFaq/SquidAcl for details.
 
-# Allow HTCP queries from local networks only
+# Allow HTCP TST queries from local networks only
 #htcp_access allow localnet
 #htcp_access deny all
 DOC_END
@@ -2076,11 +2133,13 @@ LOC: Config.accessList.htcp_clr
 DEFAULT: none
 DEFAULT_DOC: Deny, unless rules exist in squid.conf.
 DOC_START
-	Allowing or Denying access to purge content using HTCP based
-	on defined access lists.
-	See htcp_access for details on general HTCP access control.
+	Controls whether HTCP CLR requests received on htcp_port are allowed.
+	See htcp_access for controlling other HTCP messages.
 
 	htcp_clr_access  allow|deny [!]aclname ...
+
+	HTCP CLR requests purge matching cached entries. They may be forwarded to
+	specially marked cache_peers (see cache_peer HTCP options for details).
 
 	This clause only supports fast acl types.
 	See https://wiki.squid-cache.org/SquidFaq/SquidAcl for details.
@@ -2473,10 +2532,6 @@ DOC_START
 				 this option is not set.
 
 	   sslflags=	Various flags modifying the use of SSL:
-			    DELAYED_AUTH
-				Don't request client certificates
-				immediately, but wait until acl processing
-				requires a certificate (not yet implemented).
 			    CONDITIONAL_AUTH
 				Request a client certificate during the TLS
 				handshake, but ignore certificate absence in
@@ -5300,7 +5355,7 @@ DOC_START
 		Place: the filename and path to be written.
 
 	daemon	Very similar to stdio. But instead of writing to disk the log
-		line is passed to a daemon helper for asychronous handling instead.
+		line is passed to a daemon helper for asynchronous handling instead.
 		Place: varies depending on the daemon.
 
 		log_file_daemon Place: the file name and path to be written.
@@ -6017,7 +6072,14 @@ DOC_START
 
 	  OK [status=30N] url="..."
 
-		Redirect the client to a URL supplied in the 'url' parameter.
+		Redirect the client to the specified URL. After decoding and validating
+		the `url` parameter value as described further below, Squid uses the
+		decoded value as a Location header field value in a Squid-generated 3xx
+		HTTP response (see RFC 9110 Section 10.2.2).
+
+		Decoded URL value must satisfy `URI-reference` format (see RFC 3986
+		Section 2.1).
+
 		Optional 'status' specifies the status code to send to the
 		client in Squid's HTTP redirect response. It must be one of
 		the standard HTTP redirect status codes: 301, 302, 303, 307,
@@ -6026,7 +6088,8 @@ DOC_START
 	  OK rewrite-url="..."
 
 		Replace the current request URL with the one supplied in the
-		'rewrite-url' parameter. Squid fetches the resource specified
+		'rewrite-url' parameter, after decoding and validating that parameter
+		value as described further below. Squid fetches the resource specified
 		by the new URL and forwards the received response (or its
 		cached copy) to the client.
 
@@ -6038,6 +6101,10 @@ DOC_START
 		snippets of that state. For example, Squid does not adjust
 		Location headers and embedded URLs after the helper rewrites
 		the request URL.
+
+		Supported URL format depends on the request method. For example,
+		CONNECT request URLs must use `host:port` form, while GET URLs start
+		with a `scheme:` prefix (e.g., `https://example.com/`).
 
 	  OK
 		Keep the client request intact.
@@ -6061,6 +6128,33 @@ DOC_START
 		requests on the same client connection. A helper may update
 		the TAG during subsequent requests by returning a new kv-pair.
 
+	URL decoding and validation:
+
+	This section describes initial handling common to `url` and `rewrite-url`
+	helper response parameters. After decoding the received `key=value`
+	parameter value as usual (for the details of that general helper parameter
+	decoding algorithm, see `external_acl_type` documentation; look for
+	"escaping" and "double quotes"), Squid expects to see a percent-encoded URI
+	(see RFC 3986 Section 2.1). This means that sending a URL using a
+	percent-encoded token value format usually requires percent-encoding twice.
+	See examples further below.
+
+	If the decoded parameter value (i.e. the expected percent-encoded URI value
+	mentioned in the above paragraph) fails Squid validation (e.g., it contains
+	an ASCII new line character), Squid logs a level-0 ERROR message to
+	cache.log, keeps the client request intact, and proceeds as if the helper
+	sent an `OK` response without any `url` and `rewrite-url` parameters.
+
+	Here are a few examples of raw helper responses before decoding. The two
+	valid ones lead to Squid sending an HTTP 302 response with the following
+	header field: `Location: https://example.com/trailing%20newline%0A`.
+
+	  * `OK url="https://example.com/trailing newline\n"` -- bare SP and LF
+	  * `OK url="https://example.com/trailing%20newline%0A"` -- valid
+	  * `OK  url=https://example.com/trailing%20newline%0A` -- bare SP and LF
+	  * `OK  url=https://example.com/trailing%2520newline%250A"` -- valid
+
+	Concurrency support:
 
 	Helper messages contain the channel-ID part if and only if the
 	url_rewrite_children directive specifies positive concurrency. As a
@@ -8491,7 +8585,7 @@ DOC_START
 	and from neighbor caches.  The standard UDP port for ICP is 3130.
 
 	Example:
-		icp_port @DEFAULT_ICP_PORT@
+		icp_port 3130
 DOC_END
 
 NAME: htcp_port
@@ -8905,12 +8999,18 @@ NAME: email_err_data
 COMMENT: on|off
 TYPE: onoff
 LOC: Config.onoff.emailErrData
-DEFAULT: on
+DEFAULT: off
 DOC_START
 	If enabled, information about the occurred error will be
 	included in the mailto links of the ERR pages (if %W is set)
 	so that the email body contains the data.
 	Syntax is <A HREF="mailto:%w%W">%w</A>
+
+	SECURITY WARNING:
+		Request headers and other included facts may contain
+		sensitive information about transaction history, the
+		Squid instance, and its environment which would be
+		unavailable to error recipients otherwise.
 DOC_END
 
 NAME: deny_info
@@ -8947,11 +9047,15 @@ DOC_START
 	Alternatively you can tell Squid to reset the TCP connection
 	by specifying TCP_RESET.
 
-	Or you can specify an error URL or URL pattern. The browsers will
+	Or you can specify an error URL pattern. The client will
 	get redirected to the specified URL after formatting tags have
 	been replaced. Redirect will be done with 302 or 307 according to
 	HTTP/1.1 specs. A different 3xx code may be specified by prefixing
 	the URL. e.g. 303:http://example.com/
+
+	After performing URL pattern substitutions, Squid expects a percent-encoded
+	URI (see RFC 3986 Section 2.1), suitable for use as an HTTP Location header
+	value (see RFC 9110 Section 10.2.2).
 
 	URL FORMAT TAGS:
 		%a	- username (if available. Password NOT included)
@@ -8975,6 +9079,17 @@ DOC_START
 		%w	- Admin email from squid.conf
 		%x	- Error name
 		%%	- Literal percent (%) code
+
+	When substituting the above single-letter format tags in a URL pattern,
+	Squid percent-encodes individual substitution values. Squid does not encode
+	the non-tag portions of the URL pattern. Squid currently does not validate
+	the post-substitutions value against HTTP Location response header syntax
+	rules (see RFC 9110 Section 10.2.2), and, hence, does not warn about syntax
+	violations when using that result (as is) for that header value.
+
+	If a URL pattern contains a `%` character not meant to be interpreted as a
+	part of a format tag name, replace it with `%%`. For example, use `%%20` to
+	specify a percent-encoded ASCII space in a deny_info URL pattern.
 
 DOC_END
 
@@ -10344,7 +10459,6 @@ DOC_START
 	Some valid actions are (see cache manager menu for a full list):
 		5min
 		60min
-		asndb
 		authenticator
 		cbdata
 		client_list
@@ -10647,14 +10761,32 @@ DOC_END
 NAME: max_filedescriptors max_filedesc
 TYPE: int
 DEFAULT: 0
-DEFAULT_DOC: Use operating system soft limit set by ulimit.
+DEFAULT_DOC: Guess a reasonable value (e.g., use soft limit set by ulimit).
 LOC: Config.max_filedescriptors
 DOC_START
-	Set the maximum number of filedescriptors, either below the
-	operating system default or up to the hard limit.
+	Sets the maximum number of file descriptors, up to the hard OS limit (where
+	supported).
 
-	Remove from squid.conf to inherit the current ulimit soft
-	limit setting.
+	Currently, the explicitly configured value is ignored when `setrlimit(2)` or
+	`RLIMIT_NOFILE` support was not detected at `./configure` time. A level-1
+	"WARNING" message is written to cache.log in such cases, but future Squid
+	versions will fail to start instead.
+
+	Currently, if `setrlimit(2)` fails to set the soft and hard limits to the
+	configured value, a level-0 "ERROR" message is written to cache.log, and
+	Squid attempts to raise the soft limit to match the hard limit instead. The
+	resulting soft limit (raised or not) is then used instead of the configured
+	value. Future Squid versions will fail to start in such cases.
+
+	By default, Squid tries to guess a reasonable value (e.g., the current
+	operating system soft limit set by `ulimit -n` or equivalent). The details
+	of the guessing algorithm may change. Use this directive to avoid exposure
+	to those changes and unwanted dependencies on build and runtime environment
+	states, especially in high-performance deployments that require a large
+	number of descriptors.
+
+	Squid fails to start if `setrlimit(2)` is supported but fails to set a soft
+	limit to the configured or guessed value.
 
 	Note: Changing this requires a restart of Squid. Also
 	not all I/O types supports large values (eg on Windows).

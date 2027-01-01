@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -70,8 +70,6 @@ public:
      */
     dlink_node node;
 };
-
-static int nr_lru_policies = 0;
 
 static void
 lru_add(RemovalPolicy * policy, StoreEntry * entry, RemovalPolicyNode * node)
@@ -330,9 +328,6 @@ createRemovalPolicy_lru(wordlist * args)
     policy->PurgeInit = lru_purgeInit;
 
     policy->Stats = lru_stats;
-
-    /* Increase policy usage count */
-    nr_lru_policies += 0;
 
     return policy;
 }

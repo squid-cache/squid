@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -32,7 +32,7 @@ enum ParseState {
 /** HTTP/1.x protocol parser
  *
  * Works on a raw character I/O buffer and tokenizes the content into
- * the major CRLF delimited segments of an HTTP/1 procotol message:
+ * the major CRLF delimited segments of an HTTP/1 protocol message:
  *
  * \li first-line (request-line / simple-request / status-line)
  * \li mime-header 0*( header-name ':' SP field-value CRLF)
@@ -64,6 +64,12 @@ public:
      * when parse() returns false.
      */
     bool needsMoreData() const {return parsingStage_!=HTTP_PARSE_DONE;}
+
+    /// whether to allow HTTP/0.9 fallback when parsing
+    void http0p9(bool ok) { allowHttp0p9 = ok; }
+
+    /// \copydoc void http0p9(bool)
+    bool http0p9() const { return allowHttp0p9; }
 
     /// size in bytes of the first line including CRLF terminator
     virtual size_type firstLineSize() const = 0;
@@ -160,6 +166,9 @@ protected:
 private:
     void cleanMimePrefix();
     void unfoldMime();
+
+    /// Squid supports HTTP/0.9
+    bool allowHttp0p9 = true;
 };
 
 /// skips and, if needed, warns about RFC 7230 BWS ("bad" whitespace)

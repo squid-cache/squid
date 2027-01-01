@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -23,9 +23,8 @@
  *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  *   GNU General Public License for more details.
  *
- *   You should have received a copy of the GNU General Public License
- *   along with this program; if not, write to the Free Software
- *   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307, USA.
+ *   You should have received a copy of the GNU General Public License along
+ *   with this program; if not, see <https://www.gnu.org/licenses/>.
  *
  * -----------------------------------------------------------------------------
  */
@@ -298,7 +297,7 @@ escape_filter(char *filter)
 int
 check_AD(struct main_args *margs, LDAP * ld)
 {
-    LDAPMessage *res;
+    LDAPMessage *res = nullptr;
     char **attr_value = nullptr;
     struct timeval searchtime;
     size_t max_attr = 0;
@@ -322,6 +321,7 @@ check_AD(struct main_args *margs, LDAP * ld)
 
     if (max_attr == 1) {
         ldap_msgfree(res);
+        res = nullptr;
         debug((char *)
               "%s| %s: DEBUG: Search ldap server with bind path %s and filter: %s\n",
               LogTime(), PROGRAM, attr_value[0], FILTER_SAM);
@@ -350,6 +350,7 @@ check_AD(struct main_args *margs, LDAP * ld)
         safe_free(attr_value);
     }
     ldap_msgfree(res);
+    res = nullptr;
     return rc;
 }
 
@@ -615,10 +616,9 @@ ldap_set_ssl_defaults(struct main_args *margs)
      * rc = ldapssl_client_init( ssl_certdbpath, nullptr);
      * rc = ldapssl_advclientauth_init( ssl_certdbpath, nullptr, 0 , nullptr, nullptr, 0, nullptr, 2);
      */
-    ssl_certdbpath = getenv("SSL_CERTDBPATH");
-    if (!ssl_certdbpath) {
-        ssl_certdbpath = xstrdup("/etc/certs");
-    }
+    const auto envp = getenv("SSL_CERTDBPATH");
+    ssl_certdbpath = xstrdup(envp ? envp : "/etc/certs");
+
     debug((char *)
           "%s| %s: DEBUG: Set certificate database path for ldap server to %s. (Changeable through setting environment variable SSL_CERTDBPATH)\n",
           LogTime(), PROGRAM, ssl_certdbpath);

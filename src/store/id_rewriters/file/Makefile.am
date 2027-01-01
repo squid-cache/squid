@@ -1,4 +1,4 @@
-## Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -14,7 +14,7 @@ EXTRA_DIST= \
 	required.m4
 
 storeid_file_rewrite: storeid_file_rewrite.pl.in
-	$(subst_perlshell)
+	$(AM_V_GEN) $(subst_perlshell)
 
 if ENABLE_POD2MAN_DOC
 man_MANS = storeid_file_rewrite.8
@@ -22,6 +22,6 @@ CLEANFILES += storeid_file_rewrite.8
 EXTRA_DIST += storeid_file_rewrite.8
 
 storeid_file_rewrite.8: storeid_file_rewrite
-	pod2man --section=8 storeid_file_rewrite storeid_file_rewrite.8
+	$(AM_V_GEN) $(POD2MAN) --section=8 storeid_file_rewrite storeid_file_rewrite.8
 
 endif

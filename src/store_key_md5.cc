@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -86,7 +86,7 @@ storeKeyPrivate()
         pid_t pid;
         int32_t kid;
     } key = { 0, getpid(), KidIdentifier };
-    assert(sizeof(key) == SQUID_MD5_DIGEST_LENGTH);
+    static_assert(sizeof(key) == SQUID_MD5_DIGEST_LENGTH);
     ++key.count;
     return reinterpret_cast<cache_key*>(&key);
 }

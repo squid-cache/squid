@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -20,6 +20,7 @@
 #include "CachePeers.h"
 #include "comm/Connection.h"
 #include "comm/ConnOpener.h"
+#include "compat/netdb.h"
 #include "debug/Messages.h"
 #include "event.h"
 #include "FwdState.h"
@@ -76,8 +77,6 @@ static OBJH neighborDumpPeers;
 static void dump_peers(StoreEntry *, CachePeers *);
 
 static unsigned short echo_port;
-
-static int NLateReplies = 0;
 
 const char *
 neighborTypeStr(const CachePeer * p)
@@ -503,7 +502,6 @@ neighborsRegisterWithCacheManager()
 void
 neighbors_init(void)
 {
-    struct servent *sep = nullptr;
     const char *me = getMyHostname();
 
     neighborsRegisterWithCacheManager();
@@ -536,7 +534,7 @@ neighbors_init(void)
 
     peerDnsRefreshStart();
 
-    sep = getservbyname("echo", "udp");
+    const auto sep = xgetservbyname("echo", "udp");
     echo_port = sep ? ntohs((unsigned short) sep->s_port) : 7;
 }
 
@@ -880,8 +878,6 @@ neighborCountIgnored(CachePeer * p)
         return;
 
     ++ p->stats.ignored_replies;
-
-    ++NLateReplies;
 }
 
 static void
@@ -1012,8 +1008,8 @@ neighborsUdpAck(const cache_key * key, icp_common_t * header, const Ip::Address 
         if (p == nullptr) {
             neighborIgnoreNonPeer(from, opcode);
         } else if (ntype == PEER_SIBLING) {
-            debug_trap("neighborsUdpAck: Found non-ICP cache as SIBLING\n");
-            debug_trap("neighborsUdpAck: non-ICP neighbors must be a PARENT\n");
+            debugs(12, DBG_IMPORTANT, "ERROR: Found a non-ICP SIBLING cache_peer: " << *p <<
+                   Debug::Extra << "hint: A non-ICP neighbor must be a PARENT");
         } else {
             mem->ping_reply_callback(p, ntype, AnyP::PROTO_ICP, header, mem->ircb_data);
         }
@@ -1038,7 +1034,11 @@ neighborsUdpAck(const cache_key * key, icp_common_t * header, const Ip::Address 
             }
         }
     } else if (opcode == ICP_MISS_NOFETCH) {
-        mem->ping_reply_callback(p, ntype, AnyP::PROTO_ICP, header, mem->ircb_data);
+        if (p) {
+            mem->ping_reply_callback(p, ntype, AnyP::PROTO_ICP, header, mem->ircb_data);
+        } else {
+            neighborIgnoreNonPeer(from, opcode);
+        }
     } else {
         debugs(15, DBG_CRITICAL, "ERROR: neighborsUdpAck: Unexpected ICP reply: " << opcode_d);
     }

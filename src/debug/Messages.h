@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -68,8 +68,7 @@ class DebugMessages
 {
 public:
     /// configurable messages indexed by their IDs
-    typedef std::array<DebugMessage, DebugMessageIdUpperBound> Storage;
-    Storage messages;
+    std::array<DebugMessage, DebugMessageIdUpperBound> messages;
 };
 
 /// Global configuration for DebugMessageLevel() (where/when supported).

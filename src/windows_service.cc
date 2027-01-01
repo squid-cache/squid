@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -918,7 +918,7 @@ int WIN32_StartService(int argc, char **argv)
     keys[4] = const_cast<char*>(service);
 
     if (!StartServiceCtrlDispatcher(DispatchTable)) {
-        fprintf(stderr, "StartServiceCtrlDispatcher error = %ld\n", GetLastError());
+        fprintf(stderr, "StartServiceCtrlDispatcher error = %lu\n", static_cast<unsigned long>(GetLastError()));
         return 1;
     }
 

@@ -1,4 +1,4 @@
-## Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -14,7 +14,7 @@ EXTRA_DIST= \
 	required.m4
 
 basic_pop3_auth: basic_pop3_auth.pl.in
-	$(subst_perlshell)
+	$(AM_V_GEN) $(subst_perlshell)
 
 if ENABLE_POD2MAN_DOC
 man_MANS = basic_pop3_auth.8
@@ -22,6 +22,6 @@ CLEANFILES += basic_pop3_auth.8
 EXTRA_DIST += basic_pop3_auth.8
 
 basic_pop3_auth.8: basic_pop3_auth
-	pod2man --section=8 basic_pop3_auth basic_pop3_auth.8
+	$(AM_V_GEN) $(POD2MAN) --section=8 basic_pop3_auth basic_pop3_auth.8
 
 endif

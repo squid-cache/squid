@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -22,7 +22,7 @@ main(int, char *[])
      * the store will never trim memory
      */
     assert (mem_node::InUseCount() == 1);
-    assert (SM_PAGE_SIZE > 50);
+    static_assert(SM_PAGE_SIZE > 50);
     aNode->nodeBuffer.length = 45;
     assert (aNode->start() == 0);
     assert (aNode->end() == 45);

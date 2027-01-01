@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 ##
-## Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -159,7 +159,7 @@ fi
 if [ -f "$top/configure" -a -f "$top/libltdl/configure" ]; then
     echo "Already bootstrapped, skipping step"
 else
-    (cd "$top"; ./bootstrap.sh)
+    (cd "$top" && ./bootstrap.sh) || exit $?
 fi
 
 # Decide what tests to run, $* contains test spec names or filenames.

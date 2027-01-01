@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -27,6 +27,7 @@
 #include "redirect.h"
 #include "rfc1738.h"
 #include "sbuf/SBuf.h"
+#include "sbuf/Stream.h"
 #include "SquidConfig.h"
 #include "Store.h"
 #if USE_AUTH
@@ -100,7 +101,7 @@ redirectHandleReply(void *data, const Helper::Reply &reply)
             size_t replySize = 0;
             if (const char *t = strchr(res, ' ')) {
                 static int warn = 0;
-                debugs(61, (!(warn++%50)? DBG_CRITICAL:2), "WARNING: UPGRADE: URL rewriter reponded with garbage '" << t <<
+                debugs(61, (!(warn++%50)? DBG_CRITICAL:2), "WARNING: UPGRADE: URL rewriter responded with garbage '" << t <<
                        "'. Future Squid will treat this as part of the URL.");
                 replySize = t - res;
             } else
@@ -110,8 +111,9 @@ redirectHandleReply(void *data, const Helper::Reply &reply)
             // parse it into status=, url= and rewrite-url= keys
             if (replySize) {
                 MemBuf replyBuffer;
-                replyBuffer.init(replySize, replySize);
-                replyBuffer.append(reply.other().content(), reply.other().contentSize());
+                replyBuffer.init(replySize + 1, replySize + 1); // with space for 0-terminator added by append()
+                Assure(replySize <= size_t(reply.other().contentSize()));
+                replyBuffer.append(reply.other().content(), replySize);
                 char * result = replyBuffer.content();
 
                 Helper::Reply newReply;
@@ -143,20 +145,18 @@ redirectHandleReply(void *data, const Helper::Reply &reply)
                         || status == Http::scTemporaryRedirect) {
 
                     if (const char *t = strchr(result, ':')) {
-                        char statusBuf[4];
-                        snprintf(statusBuf, sizeof(statusBuf),"%3u",status);
-                        newReply.notes.add("status", statusBuf);
                         ++t;
-                        // TODO: validate the URL produced here is RFC 2616 compliant URI
-                        newReply.notes.add("url", t);
+                        if (redirectUriIsValid(t)) {
+                            newReply.notes.add(SBuf("status"), ToSBuf(status));
+                            newReply.notes.add("url", t);
+                        }
                     } else {
                         debugs(85, DBG_CRITICAL, "ERROR: URL-rewrite produces invalid " << status << " redirect Location: " << result);
                     }
                 } else {
                     // status code is not a redirect code (or does not exist)
                     // treat as a re-write URL request
-                    // TODO: validate the URL produced here is RFC 2616 compliant URI
-                    if (*result)
+                    if (*result && redirectUriIsValid(result))
                         newReply.notes.add("rewrite-url", result);
                 }
 
@@ -230,20 +230,13 @@ constructHelperQuery(const char * const name, const Helper::Client::Pointer &hlp
     int sz;
     Http::StatusCode status;
 
-    /** TODO: create a standalone method to initialize
-     * the RedirectStateData for all the helpers.
-     */
-    RedirectStateData *r = new RedirectStateData(http->uri);
-    r->handler = handler;
-    r->data = cbdataReference(data);
-
     static MemBuf requestExtras;
     requestExtras.reset();
     if (requestExtrasFmt)
         requestExtrasFmt->assemble(requestExtras, http->al, 0);
 
     sz = snprintf(buf, MAX_REDIRECTOR_REQUEST_STRLEN, "%s%s%s\n",
-                  r->orig_url.c_str(),
+                  http->uri,
                   requestExtras.hasContent() ? " " : "",
                   requestExtras.hasContent() ? requestExtras.content() : "");
 
@@ -276,11 +269,38 @@ constructHelperQuery(const char * const name, const Helper::Client::Pointer &hlp
         return;
     }
 
+    /** TODO: create a standalone method to initialize
+     * the RedirectStateData for all the helpers.
+     */
+    const auto r = new RedirectStateData(http->uri);
+    r->handler = handler;
+    r->data = cbdataReference(data);
+
     debugs(61,6, "sending '" << buf << "' to the " << name << " helper");
     helperSubmit(hlp, buf, replyHandler, r);
 }
 
 /**** PUBLIC FUNCTIONS ****/
+
+bool
+redirectUriIsValid(const char * const buf)
+{
+    Assure(buf);
+
+    // Check for violations that may affect HTTP message framing.
+    const auto goodPrefix = strcspn(buf, "\r\n");
+    if (goodPrefix < strlen(buf)) {
+        // TODO: Add and use Raw::escapeControlChars() instead of reporting the prefix
+        debugs(85, DBG_CRITICAL, "ERROR: url_rewrite_program produced a URI with a bare ASCII CR or LF character" <<
+               Debug::Extra << "URI prefix: " << SBuf(buf, goodPrefix));
+        return false;
+    }
+
+    // TODO: More checks! For example, AnyP::Uri::parse() should succeed unless
+    // this is relative reference, as permitted by RFC 9110 Section 10.2.2.
+    // We already do that parse() check for the "rewrite-url" case.
+    return true;
+}
 
 void
 redirectStart(ClientHttpRequest * http, HLPCB * handler, void *data)

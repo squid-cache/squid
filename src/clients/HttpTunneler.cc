@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1996-2025 The Squid Software Foundation and contributors
+ * Copyright (C) 1996-2026 The Squid Software Foundation and contributors
  *
  * Squid software is distributed under GPLv2+ license and includes
  * contributions from numerous individuals and organizations.
@@ -275,8 +275,10 @@ void
 Http::Tunneler::handleResponse(const bool eof)
 {
     // mimic the basic parts of HttpStateData::processReplyHeader()
-    if (hp == nullptr)
+    if (!hp) {
         hp = new Http1::ResponseParser;
+        hp->http0p9(false); // CONNECT method is not part of HTTP/0.9
+    }
 
     auto parsedOk = hp->parse(readBuf); // may be refined below
     readBuf = hp->remaining();
