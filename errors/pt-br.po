@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: squid\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-20 00:51+1300\n"
-"PO-Revision-Date: 2012-03-30 20:25+0200\n"
-"Last-Translator: Aecio F. <aecioneto@gmail.com>\n"
+"PO-Revision-Date: 2026-12-25 02:40-0300\n"
+"Last-Translator: Overwind <78648264+AstralunaProject@users.noreply.github.com>\n"
 "Language-Team: Brazilian Portuguese <pt_BR@li.org>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -21,11 +21,11 @@ msgstr ""
 
 #: templates/ERR_SECURE_CONNECT_FAIL%2Bhtml.body.div.div.blockquote.p:31-1
 msgid "%D"
-msgstr ""
+msgstr "%D"
 
 #: templates/ERR_SECURE_CONNECT_FAIL%2Bhtml.body.div.div.blockquote.pre:30-1
 msgid "%E (TLS code: %x)"
-msgstr ""
+msgstr "%E (código TLS: %x)"
 
 #: templates/ERR_FTP_FAILURE%2Bhtml.body.div.blockquote.pre:30-1
 #: templates/ERR_FTP_FORBIDDEN%2Bhtml.body.div.blockquote.pre:30-1
@@ -257,32 +257,28 @@ msgstr "CRL ainda não é válido"
 
 #: templates/error-details.txt+X509_V_ERR_CRL_PATH_VALIDATION_ERROR.descr:221
 msgid "CRL path validation error"
-msgstr ""
+msgstr "Erro de validação do caminho da CRL"
 
 #: templates/error-details.txt+X509_V_ERR_CRL_SIGNATURE_FAILURE.descr:41
 msgid "CRL signature failure"
 msgstr "Falha na assinatura CRL"
 
 #: templates/ERR_CACHE_ACCESS_DENIED%2Bhtml.body.div.blockquote.p:24-1
-#, fuzzy
 msgctxt "./templates/ERR_CACHE_ACCESS_DENIED+error.p:1-0"
 msgid "Cache Access Denied."
 msgstr "Acesso negado ao cache."
 
 #: templates/ERR_CACHE_ACCESS_DENIED%2Bhtml.body.div.h2:16-1
-#, fuzzy
 msgctxt "./templates/ERR_CACHE_ACCESS_DENIED+titles.h2:2-0"
 msgid "Cache Access Denied."
 msgstr "Acesso negado ao cache."
 
 #: templates/ERR_CACHE_MGR_ACCESS_DENIED%2Bhtml.body.div.blockquote.p:24-1
-#, fuzzy
 msgctxt "./templates/ERR_CACHE_MGR_ACCESS_DENIED+error.p:1-0"
 msgid "Cache Manager Access Denied."
 msgstr "Acesso negado ao gerenciador de cache."
 
 #: templates/ERR_CACHE_MGR_ACCESS_DENIED%2Bhtml.body.div.h2:16-1
-#, fuzzy
 msgctxt "./templates/ERR_CACHE_MGR_ACCESS_DENIED+titles.h2:2-0"
 msgid "Cache Manager Access Denied."
 msgstr "Acesso negado ao gerenciador de cache."
@@ -293,7 +289,7 @@ msgstr "Não é possível resolver URN"
 
 #: templates/error-details.txt+SQUID_X509_V_ERR_INFINITE_VALIDATION.descr:1
 msgid "Cert validation infinite loop detected"
-msgstr ""
+msgstr "Loop infinito detectado na validação do certificado"
 
 #: templates/error-details.txt+X509_V_ERR_CERT_CHAIN_TOO_LONG.descr:97
 msgid "Certificate chain too long"
@@ -341,7 +337,7 @@ msgstr "Content-Length faltando para requisições POST ou PUT."
 
 #: templates/error-details.txt+X509_V_ERR_DIFFERENT_CRL_SCOPE.descr:185
 msgid "Different CRL scope"
-msgstr ""
+msgstr "Escopo de CRL diferente"
 
 #: templates/ERR_DIR_LISTING%2Bhtml.body.div.h4:20-1
 msgid "Directory Content:"
@@ -471,14 +467,12 @@ msgid "FTP is Disabled"
 msgstr "FTP está Desabilitado"
 
 #: templates/error-details.txt+SQUID_TLS_ERR_ACCEPT.descr:5
-#, fuzzy
 msgid "Failed to accept a secure connection"
-msgstr "Falha ao estabelecer uma conexão segura com %I"
+msgstr "Falha ao aceitar uma conexão segura"
 
 #: templates/error-details.txt+SQUID_TLS_ERR_CONNECT.descr:9
-#, fuzzy
 msgid "Failed to establish a secure connection"
-msgstr "Falha ao estabelecer uma conexão segura com %I"
+msgstr "Falha ao estabelecer uma conexão segura"
 
 #: templates/ERR_SECURE_CONNECT_FAIL%2Bhtml.body.div.blockquote.p:24-1
 msgid "Failed to establish a secure connection to %I"
@@ -494,21 +488,18 @@ msgstr "Arquivo atualizado"
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div:27-1
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.div:27-1
-#, fuzzy
 msgid "For Firefox browsers go to:"
-msgstr "Para navegadores Firefox vá para: <ul>"
+msgstr "Para navegadores Firefox vá para:"
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div:35-1
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.div:35-1
-#, fuzzy
 msgid "For Internet Explorer browsers go to:"
-msgstr "Para navegadores Internet Expĺorer vá para: <ul>"
+msgstr "Para navegadores Internet Explorer vá para:"
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div:43-1
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.div:43-1
-#, fuzzy
 msgid "For Opera browsers go to:"
-msgstr "Para navegadores Opera vá para: <ul>"
+msgstr "Para navegadores Opera vá para:"
 
 #: templates/error-details.txt+X509_V_ERR_ERROR_IN_CRL_LAST_UPDATE_FIELD.descr:69
 msgid "Format error in CRL's lastUpdate field"
@@ -624,22 +615,19 @@ msgid "Illegal double-escape in the URL-Path"
 msgstr "Escape duplo ilegal na URL-Path"
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div.ul.li:31-1
-#, fuzzy
 msgctxt "./templates/ERR_AGENT_CONFIGURE+firefox.ul.li:4-0"
 msgid "In the HTTP proxy box type the proxy name %h and port %b."
-msgstr "Na caixa HTTP proxy digite o nome do proxy %h e porta %b."
+msgstr "Na caixa Proxy HTTP digite o nome do proxy %h e a porta %b."
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div.ul.li:39-1
-#, fuzzy
 msgctxt "./templates/ERR_AGENT_CONFIGURE+microsoft.ul.li:4-0"
 msgid "In the HTTP proxy box type the proxy name %h and port %b."
-msgstr "Na caixa HTTP proxy digite o nome do proxy %h e porta %b."
+msgstr "Na caixa Proxy HTTP digite o nome do proxy %h e a porta %b."
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.div.ul.li:47-1
-#, fuzzy
 msgctxt "./templates/ERR_AGENT_CONFIGURE+opera.ul.li:4-0"
 msgid "In the HTTP proxy box type the proxy name %h and port %b."
-msgstr "Na caixa HTTP proxy digite o nome do proxy %h e porta %b."
+msgstr "Na caixa Proxy HTTP digite o nome do proxy %h e a porta %b."
 
 #: templates/error-details.txt+X509_V_ERR_INVALID_CA.descr:105
 msgid "Invalid CA certificate"
@@ -720,7 +708,7 @@ msgstr "Précondição falhou."
 
 #: templates/error-details.txt+X509_V_ERR_UNNESTED_RESOURCE.descr:193
 msgid "RFC 3779 resource not subset of parent's resources"
-msgstr ""
+msgstr "Recursos da RFC 3779 não são um subconjunto dos recursos do certificado pai"
 
 #: templates/ERR_READ_ERROR%2Bhtml.body.div.blockquote.p:24-1
 msgid "Read Error"
@@ -736,11 +724,8 @@ msgstr "Requisição é muito grande."
 
 #: templates/error-details.txt+X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT.detail:17
 #: templates/error-details.txt+X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY.detail:89
-#, fuzzy
 msgid "SSL Certificate error: certificate issuer (CA) not known: %ssl_ca_name"
-msgstr ""
-"Erro de Certificado SSL: emissor do certificado (CA) desconhecido: "
-"%ssl_ca_name"
+msgstr "Erro de Certificado SSL: emissor do certificado (CA) desconhecido: %ssl_ca_name"
 
 #: templates/error-details.txt+X509_V_ERR_CERT_HAS_EXPIRED.detail:49
 msgid "SSL Certificate expired on: %ssl_notafter"
@@ -762,9 +747,8 @@ msgstr ""
 "%ssl_subject"
 
 #: templates/error-details.txt+X509_V_ERR_CERT_NOT_YET_VALID.detail:45
-#, fuzzy
 msgid "SSL Certificate is not valid before: %ssl_notbefore"
-msgstr "O Certificado SSL não é válido antes: %ssl_notbefore"
+msgstr "O Certificado SSL não é válido antes de: %ssl_notbefore"
 
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.div.ul.li:31-1
 msgid "Select Auto-detect proxy settings for this network"
@@ -831,20 +815,17 @@ msgid "Squid did not receive any data for this request."
 msgstr "Squid não recebeu nenhum dado para essa requisição."
 
 #: templates/ERR_UNSUP_REQ%2Bhtml.body.div.p:27-1
-#, fuzzy
 msgid "Squid does not support all request methods for all access protocols."
 msgstr ""
-"Squid não suporta todos os métodos de requisição para todos os protocolos de "
-"acesso."
+"O Squid não suporta todos os métodos de requisição para todos os protocolos de acesso."
 
 #: templates/ERR_PROTOCOL_UNKNOWN%2Bhtml.body.div.p:27-1
-#, fuzzy
 msgid ""
 "Squid does not support some access protocols. For example, the SSH protocol "
 "is currently not supported."
 msgstr ""
-"Squid não suporta todos os métodos de requisição para todos os protocolos de "
-"acesso."
+"O Squid não suporta alguns protocolos de acesso. Por exemplo, o protocolo SSH não é "
+"suportado atualmente."
 
 #: templates/ERR_LIFETIME_EXP%2Bhtml.body.div.p:27-1
 msgid ""
@@ -1017,9 +998,8 @@ msgid "The server responded with:"
 msgstr "O servidor respondeu com:"
 
 #: templates/ERR_SECURE_CONNECT_FAIL%2Bhtml.body.div.div.p:28-1
-#, fuzzy
 msgid "The system returned:"
-msgstr "O sistema retornou: <i>%E</i>"
+msgstr "O sistema retornou:"
 
 #: templates/ERR_CONNECT_FAIL%2Bhtml.body.div.p:27-1
 #: templates/ERR_ICAP_FAILURE%2Bhtml.body.div.p:27-1
@@ -1244,21 +1224,18 @@ msgid "Unable to verify the first certificate"
 msgstr "Não foi possível verificar o primeiro certificado"
 
 #: templates/ERR_UNSUP_HTTPVERSION%2Bhtml.body.div.blockquote.p:24-1
-#, fuzzy
 msgctxt "./templates/ERR_UNSUP_HTTPVERSION+error.p:1-0"
 msgid "Unsupported HTTP version"
-msgstr "Versão do HTTP não é suportada"
+msgstr "Versão do HTTP não suportada"
 
 #: templates/ERR_UNSUP_HTTPVERSION%2Bhtml.body.div.h2:16-1
-#, fuzzy
 msgctxt "./templates/ERR_UNSUP_HTTPVERSION+titles.h2:2-0"
 msgid "Unsupported HTTP version"
-msgstr "Versão do HTTP não é suportada"
+msgstr "Versão do HTTP não suportada"
 
 #: templates/ERR_PROTOCOL_UNKNOWN%2Bhtml.body.div.blockquote.p:24-1
-#, fuzzy
 msgid "Unsupported Protocol"
-msgstr "Versão do HTTP não é suportada"
+msgstr "Protocolo não suportado"
 
 #: templates/ERR_UNSUP_REQ%2Bhtml.body.div.blockquote.p:24-1
 msgid "Unsupported Request Method and Protocol"
@@ -1269,9 +1246,8 @@ msgid "Unsupported certificate purpose"
 msgstr "Propósito do certificado não é suportado"
 
 #: templates/error-details.txt+X509_V_ERR_UNSUPPORTED_EXTENSION_FEATURE.descr:189
-#, fuzzy
 msgid "Unsupported extension feature"
-msgstr "Propósito do certificado não é suportado"
+msgstr "Recurso de extensão não suportado"
 
 #: templates/ERR_ONLY_IF_CACHED_MISS%2Bhtml.body.div.blockquote.p:24-1
 msgid ""
@@ -1287,13 +1263,11 @@ msgid "Web Browser Configuration"
 msgstr "Configuração do Navegador Web"
 
 #: templates/ERR_AGENT_CONFIGURE%2Bhtml.body.div.h2:16-1
-#, fuzzy
 msgctxt "./templates/ERR_AGENT_CONFIGURE+titles.h2:2-0"
 msgid "Web Browser Configuration"
 msgstr "Configuração do Navegador Web"
 
 #: templates/ERR_AGENT_WPAD%2Bhtml.body.div.h2:16-1
-#, fuzzy
 msgctxt "./templates/ERR_AGENT_WPAD+titles.h2:2-0"
 msgid "Web Browser Configuration"
 msgstr "Configuração do Navegador Web"
@@ -1374,76 +1348,71 @@ msgstr "Resposta de tamanho zero"
 
 #: templates/error-details.txt+X509_V_ERR_EXCLUDED_VIOLATION.descr:201
 msgid "excluded subtree violation"
-msgstr ""
+msgstr "Violação de subárvore excluída"
 
 #: templates/error-details.txt+X509_V_ERR_INVALID_NON_CA.descr:157
-#, fuzzy
 msgid "invalid non-CA certificate (has CA markings)"
-msgstr "Certificado CA inválido"
+msgstr "Certificado não CA inválido (possui marcações de CA)"
 
 #: templates/error-details.txt+X509_V_ERR_INVALID_EXTENSION.descr:173
 msgid "invalid or inconsistent certificate extension"
-msgstr ""
+msgstr "Extensão do certificado inválida ou inconsistente"
 
 #: templates/error-details.txt+X509_V_ERR_INVALID_POLICY_EXTENSION.descr:177
 msgid "invalid or inconsistent certificate policy extension"
-msgstr ""
+msgstr "Extensão de política do certificado inválida ou inconsistente"
 
 #: templates/error-details.txt+X509_V_ERR_KEYUSAGE_NO_CRL_SIGN.descr:149
-#, fuzzy
 msgid "key usage does not include CRL signing"
-msgstr "O uso das chaves não inclui assinatura de certificado"
+msgstr "O uso da chave não inclui assinatura de CRL"
 
 #: templates/error-details.txt+X509_V_ERR_KEYUSAGE_NO_DIGITAL_SIGNATURE.descr:165
-#, fuzzy
 msgid "key usage does not include digital signature"
-msgstr "O uso das chaves não inclui assinatura de certificado"
+msgstr "O uso da chave não inclui assinatura digital"
 
 #: templates/error-details.txt+X509_V_ERR_SUBTREE_MINMAX.descr:205
 msgid "name constraints minimum and maximum not supported"
-msgstr ""
+msgstr "Mínimo e máximo das restrições de nome não são suportados"
 
 #: templates/error-details.txt+X509_V_ERR_NO_EXPLICIT_POLICY.descr:181
 msgid "no explicit policy"
-msgstr ""
+msgstr "Nenhuma política explícita"
 
 #: templates/error-details.txt+X509_V_ERR_PERMITTED_VIOLATION.descr:197
 msgid "permitted subtree violation"
-msgstr ""
+msgstr "Violação de subárvore permitida"
 
 #: templates/error-details.txt+X509_V_ERR_PROXY_CERTIFICATES_NOT_ALLOWED.descr:169
 msgid "proxy certificates not allowed, please set the appropriate flag"
-msgstr ""
+msgstr "Certificados de proxy não são permitidos, por favor defina a flag apropriada"
 
 #: templates/error-details.txt+X509_V_ERR_PROXY_PATH_LENGTH_EXCEEDED.descr:161
-#, fuzzy
 msgid "proxy path length constraint exceeded"
-msgstr "Limite de comprimento do Path excedido"
+msgstr "Restrição de comprimento do caminho de proxy excedida"
 
 #: templates/error-details.txt+X509_V_ERR_UNABLE_TO_GET_CRL_ISSUER.descr:141
-#, fuzzy
 msgid "unable to get CRL issuer certificate"
-msgstr "Não foi possível obter o certificado do emissor"
+msgstr "Não foi possível obter o certificado do emissor da CRL"
 
 #: templates/error-details.txt+X509_V_ERR_UNHANDLED_CRITICAL_CRL_EXTENSION.descr:153
 msgid "unhandled critical CRL extension"
-msgstr ""
+msgstr "Extensão crítica da CRL não tratada"
 
 #: templates/error-details.txt+X509_V_ERR_UNHANDLED_CRITICAL_EXTENSION.descr:145
 msgid "unhandled critical extension"
-msgstr ""
+msgstr "Extensão crítica não tratada"
 
 #: templates/error-details.txt+X509_V_ERR_UNSUPPORTED_CONSTRAINT_TYPE.descr:209
 msgid "unsupported name constraint type"
-msgstr ""
+msgstr "Tipo de restrição de nome não suportado"
 
 #: templates/error-details.txt+X509_V_ERR_UNSUPPORTED_CONSTRAINT_SYNTAX.descr:213
 msgid "unsupported or invalid name constraint syntax"
-msgstr ""
+msgstr "Sintaxe de restrição de nome inválida ou não suportada"
 
 #: templates/error-details.txt+X509_V_ERR_UNSUPPORTED_NAME_SYNTAX.descr:217
 msgid "unsupported or invalid name syntax"
-msgstr ""
+msgstr "Sintaxe de nome inválida ou não suportada"
 
 #~ msgid "ERROR: The requested URN not be retrieved"
 #~ msgstr "ERRO: A URN requisitada não pode ser recuperada"
