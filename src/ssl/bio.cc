@@ -16,12 +16,14 @@
 #if USE_OPENSSL
 
 #include "base/Raw.h"
+#include "base/TextException.h"
 #include "comm.h"
 #include "fd.h"
 #include "fde.h"
 #include "globals.h"
 #include "ip/Address.h"
 #include "parser/BinaryTokenizer.h"
+#include "sbuf/Stream.h"
 #include "ssl/bio.h"
 
 #if _SQUID_WINDOWS_
@@ -295,6 +297,12 @@ Ssl::ServerBio::readAndGive(char *buf, const int size, BIO *table)
     return Ssl::Bio::read(buf, size, table);
 }
 
+/// The most bytes of a server handshake that we buffer before its Hello
+/// parses. A Hello with its certificates takes tens of kilobytes, but
+/// without a limit a server can send records that never finish the Hello,
+/// and we would buffer them until the negotiation times out.
+static const size_t MaxServerHelloBufferSize = 1024*1024;
+
 /// Read and give everything to our parser.
 /// When/if parsing is finished (successfully or not), start giving to OpenSSL.
 int
@@ -306,6 +314,8 @@ Ssl::ServerBio::readAndParse(char *buf, const int size, BIO *table)
 
     try {
         if (!parser_.parseHello(rbuf)) {
+            if (rbuf.length() >= MaxServerHelloBufferSize)
+                throw TextException(ToSBuf("no TLS server Hello after ", rbuf.length(), " bytes"), Here());
             // need more data to finish parsing
             BIO_set_retry_read(table);
             return -1;
