@@ -58,9 +58,6 @@ public:
                   const time_t timeout = 0);
     ~PeerConnector() override;
 
-    /// hack: whether the connection requires fwdPconnPool->noteUses()
-    bool noteFwdPconnUse;
-
 protected:
     // AsyncJob API
     void start() override;

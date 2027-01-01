@@ -263,7 +263,7 @@ PeerPoolMgrsRr::syncConfig()
         assert(!p->standby.pool);
         if (p->standby.limit) {
             p->standby.mgr = new PeerPoolMgr(p);
-            p->standby.pool = new PconnPool(p->name, p->standby.mgr);
+            p->standby.pool = new PconnPool(SBuf(p->name), p->standby.mgr);
             CallService(p->standby.mgr->codeContext, [&] {
                 AsyncJob::Start(p->standby.mgr.get());
             });

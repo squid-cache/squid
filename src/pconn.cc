@@ -403,7 +403,7 @@ PconnPool::dump(std::ostream &yaml) const
 
 /* ========== PconnPool PUBLIC FUNCTIONS ============================================ */
 
-PconnPool::PconnPool(const char *aDescr, const CbcPointer<PeerPoolMgr> &aMgr):
+PconnPool::PconnPool(const SBuf &aDescr, const CbcPointer<PeerPoolMgr> &aMgr):
     table(nullptr), descr(aDescr),
     mgr(aMgr),
     theCount(0)
@@ -425,10 +425,8 @@ DeleteIdleConnList(void *hashItem)
 
 PconnPool::~PconnPool()
 {
-    PconnModule::GetInstance()->remove(this);
     hashFreeItems(table, &DeleteIdleConnList);
     hashFreeMemory(table);
-    descr = nullptr;
 }
 
 void
@@ -456,6 +454,7 @@ PconnPool::push(const Comm::ConnectionPointer &conn, const char *domain)
         debugs(48, 3, "found IdleConnList for {" << hashKeyStr(list) << "}" );
     }
 
+    conn->pool = this;
     list->push(conn);
     assert(!comm_has_incomplete_write(conn->fd));
 
@@ -548,6 +547,13 @@ PconnPool::closeN(int n)
 }
 
 void
+PconnPool::retire()
+{
+    closeN(count());
+    PconnModule::GetInstance()->remove(this); // may destroy this pool
+}
+
+void
 PconnPool::unlinkList(IdleConnList *list)
 {
     theCount -= list->count();
@@ -594,15 +600,15 @@ PconnModule::registerWithCacheManager(void)
 }
 
 void
-PconnModule::add(PconnPool *aPool)
+PconnModule::add(const RefCount<PconnPool> &aPool)
 {
-    pools.insert(aPool);
+    pools.push_back(aPool);
 }
 
 void
-PconnModule::remove(PconnPool *aPool)
+PconnModule::remove(const RefCount<PconnPool> &aPool)
 {
-    pools.erase(aPool);
+    pools.remove(aPool);
 }
 
 void

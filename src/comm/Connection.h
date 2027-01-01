@@ -29,6 +29,7 @@
 #include <ostream>
 
 class CachePeer;
+class PconnPool;
 
 namespace Security
 {
@@ -74,7 +75,7 @@ class Connection: public CodeContext
     MEMPROXY_CLASS(Comm::Connection);
 
 public:
-    Connection() { noteStart(); }
+    Connection();
 
     /** Clear the connection properties and close any open socket. */
     ~Connection() override;
@@ -182,6 +183,12 @@ public:
 #endif
 
     InstanceId<Connection, uint64_t> id;
+
+    /// The pool (if any) that noteClosure() reports our use count to: Either
+    /// the pool this connection was last pushed into or, for a connection
+    /// that has not been pushed yet, the pool chosen by the code that opened
+    /// this connection. An open connection keeps its pool alive.
+    RefCount<PconnPool> pool;
 
 private:
     /** cache_peer data object (if any) */

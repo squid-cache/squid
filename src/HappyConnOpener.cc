@@ -625,6 +625,12 @@ HappyConnOpener::handleConnOpenerAnswer(Attempt &attempt, const CommConnectCbPar
     ++n_tries;
 
     if (params.flag == Comm::OK) {
+        // A new connection is associated with the pool that
+        // reuseOldConnection() pops from, even if that connection is never
+        // pushed into that pool. There is no such association when our
+        // initiator disallows persistent connections (e.g., TunnelStateData).
+        if (allowPconn_)
+            params.conn->pool = fwdPconnPool;
         sendSuccess(handledPath, false, what);
         return;
     }
