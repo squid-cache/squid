@@ -277,7 +277,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
 
         // RFC 5280 section 4.2.1.6 signals IPv4/IPv6 address family using data length
 
-        if (ASN1_STRING_length(san.d.iPAddress) == 4) {
+        if (ASN1_STRING_get_length(san.d.iPAddress) == 4) {
             struct in_addr addr;
             static_assert(sizeof(addr.s_addr) == 4);
             memcpy(&addr.s_addr, ASN1_STRING_get0_data(san.d.iPAddress), sizeof(addr.s_addr));
@@ -285,7 +285,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
             return AnyP::Host::ParseIp(ip);
         }
 
-        if (ASN1_STRING_length(san.d.iPAddress) == 16) {
+        if (ASN1_STRING_get_length(san.d.iPAddress) == 16) {
             struct in6_addr addr;
             static_assert(sizeof(addr.s6_addr) == 16);
             memcpy(&addr.s6_addr, ASN1_STRING_get0_data(san.d.iPAddress), sizeof(addr.s6_addr));
@@ -293,7 +293,7 @@ ParseSubjectAltName(const GENERAL_NAME &san)
             return AnyP::Host::ParseIp(ip);
         }
 
-        debugs(83, 3, "unexpected length of an IP address SAN: " << ASN1_STRING_length(san.d.iPAddress));
+        debugs(83, 3, "unexpected length of an IP address SAN: " << ASN1_STRING_get_length(san.d.iPAddress));
         return std::nullopt;
     }
 
@@ -1488,7 +1488,7 @@ void Ssl::InRamCertificateDbKey(const Ssl::CertificateProperties &certProperties
     if (certProperties.mimicCert) {
         if (auto *sig = Ssl::X509_get_signature(certProperties.mimicCert)) {
             origSignatureAsKey = true;
-            key.append(reinterpret_cast<const char *>(ASN1_STRING_get0_data(sig)), ASN1_STRING_length(sig));
+            key.append(Ssl::AsnToSBuf(*sig));
         }
     }
 

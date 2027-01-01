@@ -302,8 +302,8 @@ printX509Signature(const Security::CertPointer &cert, std::string &out)
 {
     if (const auto sig = Ssl::X509_get_signature(cert)) {
         const auto s = ASN1_STRING_get0_data(sig);
-        const auto len = ASN1_STRING_length(sig);
-        for (int i = 0; i < len; ++i) {
+        const auto len = ASN1_STRING_get_length(sig);
+        for (size_t i = 0; i < len; ++i) {
             char hex[3];
             snprintf(hex, sizeof(hex), "%02x", s[i]);
             out.append(hex);
@@ -551,7 +551,7 @@ mimicExtensions(Security::CertPointer & cert, Security::CertPointer const &mimic
 SBuf
 Ssl::AsnToSBuf(const ASN1_STRING &buffer)
 {
-    return SBuf(reinterpret_cast<const char *>(ASN1_STRING_get0_data(&buffer)), ASN1_STRING_length(&buffer));
+    return SBuf(reinterpret_cast<const char *>(ASN1_STRING_get0_data(&buffer)), ASN1_STRING_get_length(&buffer));
 }
 
 /// OpenSSL ASN1_STRING_to_UTF8() wrapper

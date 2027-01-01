@@ -57,6 +57,15 @@ extern "C" {
     }
 #endif
 
+#if !OPENSSL_VERSION_PREREQ(4,1)
+    // OpenSSL 4.1 replaced ASN1_STRING_length() with ASN1_STRING_get_length()
+    inline size_t
+    ASN1_STRING_get_length(const ASN1_STRING *x)
+    {
+        return ASN1_STRING_length(const_cast<ASN1_STRING *>(x));
+    }
+#endif
+
 #if !HAVE_LIBCRYPTO_BIO_GET_DATA
     inline void *
     BIO_get_data(BIO *table)
