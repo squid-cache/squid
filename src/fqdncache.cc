@@ -9,6 +9,7 @@
 /* DEBUG: section 35    FQDN Cache */
 
 #include "squid.h"
+#include "base/CharacterSet.h"
 #include "cbdata.h"
 #include "dns/forward.h"
 #include "dns/LookupDetails.h"
@@ -17,6 +18,7 @@
 #include "fqdncache.h"
 #include "helper.h"
 #include "mgr/Registration.h"
+#include "sbuf/SBuf.h"
 #include "snmp_agent.h"
 #include "SquidConfig.h"
 #include "StatCounters.h"
@@ -311,6 +313,29 @@ fqdncacheCallback(fqdncache_entry * f, int wait)
     fqdncacheUnlockEntry(f);
 }
 
+/// characters that Squid accepts in a host name from a DNS PTR record
+static const CharacterSet &
+FqdnValidChars()
+{
+    // RFC 952 section ASSUMPTIONS.1:
+    //
+    //    characters drawn from the alphabet (A-Z), digits (0-9), minus
+    //    sign (-), and period (.).
+    // ...
+    //    No blank or space characters are permitted as part of a name.
+    //    No distinction is made between upper and lower case.
+
+    static const auto strictChars = CharacterSet("PTR-domain-name", "-.") + CharacterSet::ALPHA + CharacterSet::DIGIT;
+
+    // Squid also permits underscore characters for legacy networks internal
+    // host/device names.
+    static const auto lenientChars = CharacterSet("PTR-host-name", "_") + strictChars;
+
+    // be lenient unless strict validation has been enabled.
+    const auto beStrict = (Config.onoff.check_hostnames && !Config.onoff.allow_underscore);
+    return (beStrict ? strictChars : lenientChars);
+}
+
 /// \ingroup FQDNCacheInternal
 static int
 fqdncacheParse(fqdncache_entry *f, const rfc1035_rr * answers, int nr, const char *error_message)
@@ -346,8 +371,56 @@ fqdncacheParse(fqdncache_entry *f, const rfc1035_rr * answers, int nr, const cha
                 continue;
             }
 
-            if (strchr(answers[k].rdata, ' ')) {
+            // A DNS label may contain almost any octet values, but resolvable
+            // domains and host names are a lot more restricted.
+            // Validate the DNS record provided is actually a valid FQDN or host name.
+            //
+            // RFC 2181 section 11:
+            //
+            //    A full domain name is limited to 255 octets (including the separators).
+            // ...
+            //    Clients of the DNS can impose
+            //    whatever restrictions are appropriate to their circumstances on the
+            //    values they use as keys for DNS lookup requests, and on the values
+            //    returned by the DNS.  If the client has such restrictions, it is
+            //    solely responsible for validating the data from the DNS to ensure
+            //    that it conforms before it makes any use of that data.
+            //
+            // RFC 1123 section 2.1:
+            //
+            //    The syntax of a legal Internet host name was specified in RFC-952
+            //    [DNS:4].  One aspect of host name syntax is hereby changed: the
+            //    restriction on the first character is relaxed to allow either a
+            //    letter or a digit.  Host software MUST support this more liberal
+            //    syntax.
+            //
+            // RFC 952 section ASSUMPTIONS.1:
+            //
+            //    The first character must be an alpha character.
+            //    The last character must not be a minus sign or period.
+            // ...
+            //    Single character names or nicknames are not allowed.
+
+            const SBuf fqdn(answers[k].rdata);
+            if (fqdn.length() < 2 || fqdn.length() >= RFC2181_MAXHOSTNAMELEN) {
+                debugs(35, 2, "invalid PTR record (" << fqdn.length() << " octets) for '" << name << "'");
+                continue;
+            }
+
+            if (fqdn.findFirstNotOf(FqdnValidChars()) != SBuf::npos) {
                 debugs(35, 2, "fqdncacheParse: invalid PTR record '" << answers[k].rdata << "' for '" << name << "'");
+                continue;
+            }
+
+            const auto firstChar = fqdn[0];
+            const auto lastChar = fqdn[fqdn.length() - 1];
+            if (!CharacterSet::ALPHA[firstChar] && !CharacterSet::DIGIT[firstChar]) {
+                debugs(35, 2, "invalid PTR record '" << fqdn << "' for '" << name << "': first character is not a letter or digit");
+                continue;
+            }
+
+            if (lastChar == '-' || lastChar == '.') {
+                debugs(35, 2, "invalid PTR record '" << fqdn << "' for '" << name << "': last character is a minus sign or period");
                 continue;
             }
 
