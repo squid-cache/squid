@@ -19,14 +19,14 @@
 IdleConnList::IdleConnList(const char *, PconnPool *) STUB
 IdleConnList::~IdleConnList() STUB
 void IdleConnList::push(const Comm::ConnectionPointer &) STUB
-Comm::ConnectionPointer IdleConnList::findUseable(const Comm::ConnectionPointer &) STUB_RETVAL(Comm::ConnectionPointer())
+Comm::ConnectionPointer IdleConnList::findUseable(const Comm::ConnectionPointer &, bool) STUB_RETVAL(Comm::ConnectionPointer())
 void IdleConnList::clearHandlers(const Comm::ConnectionPointer &) STUB
 void IdleConnList::endingShutdown() STUB
 PconnPool::PconnPool(const char *, const CbcPointer<PeerPoolMgr>&) STUB
 PconnPool::~PconnPool() STUB
 void PconnPool::moduleInit() STUB
 void PconnPool::push(const Comm::ConnectionPointer &, const char *) STUB
-Comm::ConnectionPointer PconnPool::pop(const Comm::ConnectionPointer &, const char *, bool) STUB_RETVAL(Comm::ConnectionPointer())
+Comm::ConnectionPointer PconnPool::pop(const Comm::ConnectionPointer &, const char *, bool, bool) STUB_RETVAL(Comm::ConnectionPointer())
 void PconnPool::count(int) STUB
 void PconnPool::noteUses(int) STUB
 void PconnPool::dump(std::ostream&) const STUB

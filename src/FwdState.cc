@@ -962,26 +962,31 @@ FwdState::tunnelEstablishmentDone(Http::TunnelerAnswer &answer)
     secureConnectionToPeerIfNeeded(answer.conn);
 }
 
+bool
+FwdState::EncryptsNewConnection(const HttpRequest &request, const CachePeer * const p)
+{
+    const bool peerWantsTls = p && p->secure.encryptTransport;
+    // userWillTlsToPeerForUs assumes CONNECT == HTTPS
+    const bool userWillTlsToPeerForUs = p && p->options.originserver &&
+                                        request.method == Http::METHOD_CONNECT;
+    const bool needTlsToPeer = peerWantsTls && !userWillTlsToPeerForUs;
+    const bool clientFirstBump = request.flags.sslBumped; // client-first (already) bumped connection
+    const bool needsBump = request.flags.sslPeek || clientFirstBump;
+
+    // 'GET https://...' requests. If a peer is used the request is forwarded
+    // as is
+    const bool needTlsToOrigin = !p && request.url.getScheme() == AnyP::PROTO_HTTPS && !clientFirstBump;
+
+    return needTlsToPeer || needTlsToOrigin || needsBump;
+}
+
 /// handles an established TCP connection to peer (including origin servers)
 void
 FwdState::secureConnectionToPeerIfNeeded(const Comm::ConnectionPointer &conn)
 {
     assert(!request->flags.pinned);
 
-    const auto p = conn->getPeer();
-    const bool peerWantsTls = p && p->secure.encryptTransport;
-    // userWillTlsToPeerForUs assumes CONNECT == HTTPS
-    const bool userWillTlsToPeerForUs = p && p->options.originserver &&
-                                        request->method == Http::METHOD_CONNECT;
-    const bool needTlsToPeer = peerWantsTls && !userWillTlsToPeerForUs;
-    const bool clientFirstBump = request->flags.sslBumped; // client-first (already) bumped connection
-    const bool needsBump = request->flags.sslPeek || clientFirstBump;
-
-    // 'GET https://...' requests. If a peer is used the request is forwarded
-    // as is
-    const bool needTlsToOrigin = !p && request->url.getScheme() == AnyP::PROTO_HTTPS && !clientFirstBump;
-
-    if (needTlsToPeer || needTlsToOrigin || needsBump) {
+    if (EncryptsNewConnection(*request, conn->getPeer())) {
         return advanceDestination("secure connection to peer", conn, [this,&conn] {
             secureConnectionToPeer(conn);
         });

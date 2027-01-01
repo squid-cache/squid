@@ -101,6 +101,10 @@ public:
     /// Whether there is still time to re-try after a previous connection failure.
     /// \param fwdStart The start time of the peer selection/connection process.
     static bool EnoughTimeToReForward(const time_t fwdStart);
+    /// Whether a new connection to the given cache_peer (or, without a
+    /// cache_peer, to the origin server) gets encrypted before it is used to
+    /// forward the given request.
+    static bool EncryptsNewConnection(const HttpRequest &, const CachePeer *);
 
     /// This is the real beginning of server connection. Call it whenever
     /// the forwarding server destination has changed and a new one needs to be opened.

@@ -52,10 +52,11 @@ public:
     /** Search the list for a connection which matches the 'key' details
      * and pop it off the list.
      * The list is created based on remote IP:port hash. This further filters
-     * the choices based on specific local-end details requested.
+     * the choices based on specific local-end details requested and on
+     * whether the caller needs an encrypted or a plain text connection.
      * If nothing usable is found the a nil pointer is returned.
      */
-    Comm::ConnectionPointer findUseable(const Comm::ConnectionPointer &key);
+    Comm::ConnectionPointer findUseable(const Comm::ConnectionPointer &key, bool encrypted);
 
     void clearHandlers(const Comm::ConnectionPointer &conn);
 
@@ -126,6 +127,8 @@ public:
      * Returns either a pointer to a popped connection to dest or nil.
      * Closes the connection before returning its pointer unless keepOpen.
      * For connection going to a cache_peer, supports standby connection pools.
+     * Only considers TLS connections if the caller needs an encrypted
+     * connection and only plain text connections otherwise.
      *
      * A caller with a non-retriable transaction should set keepOpen to false
      * and call pop() anyway, even though the caller does not want a pconn.
@@ -134,7 +137,7 @@ public:
      * create (and push) persistent connections but are not retriable and,
      * hence, do not need to pop a connection.
      */
-    Comm::ConnectionPointer pop(const Comm::ConnectionPointer &dest, const char *domain, bool keepOpen);
+    Comm::ConnectionPointer pop(const Comm::ConnectionPointer &dest, const char *domain, bool encrypted, bool keepOpen);
     void count(int uses);
     void dump(std::ostream &) const;
     void unlinkList(IdleConnList *list);
@@ -152,7 +155,7 @@ private:
 
     static const char *key(const Comm::ConnectionPointer &destLink, const char *domain);
 
-    Comm::ConnectionPointer popStored(const Comm::ConnectionPointer &dest, const char *domain, const bool keepOpen);
+    Comm::ConnectionPointer popStored(const Comm::ConnectionPointer &dest, const char *domain, const bool encrypted, const bool keepOpen);
     void dumpHist(std::ostream &) const;
     void dumpHash(std::ostream &) const;
 
