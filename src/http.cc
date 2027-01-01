@@ -659,6 +659,14 @@ HttpStateData::processReplyHeader()
         if (hp == nullptr)
             hp = new Http1::ResponseParser;
 
+        if (request->method != Http::METHOD_GET) {
+            // HTTP/0.9 only defines GET method. A server which
+            // responds to any other method is not using HTTP/0.9.
+            hp->http0p9(false);
+            // TODO: flag the TCP connection state to also
+            // disable HTTP/0.9 on all future transactions.
+        }
+
         bool parsedOk = hp->parse(inBuf);
         // remember the actual received status-code before returning on errors,
         // overwriting any previously stored value from earlier forwarding attempts
