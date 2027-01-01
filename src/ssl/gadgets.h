@@ -60,6 +60,8 @@ typedef std::unique_ptr<ASN1_INTEGER, HardFun<void, ASN1_INTEGER*, &ASN1_INTEGER
 
 typedef std::unique_ptr<ASN1_OCTET_STRING, HardFun<void, ASN1_OCTET_STRING*, &ASN1_OCTET_STRING_free>> ASN1_OCTET_STRING_Pointer;
 
+typedef std::unique_ptr<ASN1_BIT_STRING, HardFun<void, ASN1_BIT_STRING*, &ASN1_BIT_STRING_free>> ASN1_BIT_STRING_Pointer;
+
 typedef std::unique_ptr<TXT_DB, HardFun<void, TXT_DB*, &TXT_DB_free>> TXT_DB_Pointer;
 
 typedef std::unique_ptr<X509_NAME, HardFun<void, X509_NAME*, &X509_NAME_free>> X509_NAME_Pointer;
@@ -82,6 +84,9 @@ typedef std::unique_ptr<X509_STORE_CTX, HardFun<void, X509_STORE_CTX *, &X509_ST
 // not using CtoCpp1() here because OpenSSL_free() takes void* rather than char*
 inline void OPENSSL_free_for_c_strings(char * const string) { OPENSSL_free(string); }
 using UniqueCString = std::unique_ptr<char, HardFun<void, char *, &OPENSSL_free_for_c_strings> >;
+
+inline void OPENSSL_free_for_unsigned_chars(unsigned char * const buffer) { OPENSSL_free(buffer); }
+using UniqueUnsignedChars = std::unique_ptr<unsigned char, HardFun<void, unsigned char *, &OPENSSL_free_for_unsigned_chars> >;
 
 /// Clear any errors accumulated by OpenSSL in its global storage.
 void ForgetErrors();
