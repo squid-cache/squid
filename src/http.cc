@@ -733,6 +733,12 @@ HttpStateData::processReplyHeader()
         return;
     }
 
+    // RFC 9110 section 6.6.1: A recipient with a clock that receives a
+    // response without a Date header field MUST record the time it was
+    // received and append a corresponding Date header field if the response
+    // is cached or forwarded downstream. We also replace invalid Date values.
+    newrep->supplyMissingDate(squid_curtime);
+
     flags.chunked = false;
     if (newrep->sline.version.protocol == AnyP::PROTO_HTTP && newrep->header.chunked()) {
         flags.chunked = true;

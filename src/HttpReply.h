@@ -114,9 +114,17 @@ public:
 
     void hdrCacheInit() override;
 
-    /// whether our Date header value is smaller than theirs
-    /// \returns false if any information is missing
+    /// Whether our Date header value is smaller than theirs. A reply without a
+    /// valid Date value (i.e. with a negative `date`) is older than any reply
+    /// that has one.
+    /// \returns false if there is no other reply to compare with
     bool olderThan(const HttpReply *them) const;
+
+    /// Adds a Date header field with the given reception time if this reply
+    /// has none. Replaces a Date header field that has an invalid value.
+    /// Does nothing if this reply has a valid Date value already.
+    /// See RFC 9110 section 6.6.1.
+    void supplyMissingDate(time_t receptionTime);
 
     /// Some response status codes prohibit sending Content-Length (RFC 7230 section 3.3.2).
     void removeIrrelevantContentLength();

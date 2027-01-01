@@ -637,9 +637,19 @@ HttpReply::inheritProperties(const Http::Message *aMsg)
 bool
 HttpReply::olderThan(const HttpReply *them) const
 {
-    if (!them || !them->date || !date)
-        return false;
-    return date < them->date;
+    return (them && date < them->date);
+}
+
+void
+HttpReply::supplyMissingDate(const time_t receptionTime)
+{
+    if (date >= 0)
+        return; // the sender supplied a valid Date value
+
+    header.delById(Http::HdrType::DATE); // an invalid value, if any
+    header.putTime(Http::HdrType::DATE, receptionTime);
+    date = receptionTime;
+    expires = hdrExpirationTime(); // may depend on date
 }
 
 void
