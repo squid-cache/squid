@@ -162,14 +162,23 @@ Auth::Digest::UserRequest::authenticate(HttpRequest * request, ConnStateData *, 
     }
 
     /* check for stale nonce */
-    /* check Auth::Pending to avoid loop */
 
-    if (!authDigestNonceIsValid(digest_request->nonce, digest_request->nc) && user()->credentials() != Auth::Pending) {
+    if (!authDigestNonceIsValid(digest_request->nonce, digest_request->nc)) {
         debugs(29, 3, auth_user->username() << "' validated OK but nonce stale: " << digest_request->noncehex);
-        /* Pending prevent banner and makes a ldap control */
-        auth_user->credentials(Auth::Pending);
         nonce->flags.valid = false;
         authDigestNoncePurge(nonce);
+
+        /* check Auth::Pending to avoid loop */
+        if (user()->credentials() != Auth::Pending) {
+            /* Pending prevent banner and makes a ldap control */
+            auth_user->credentials(Auth::Pending);
+            return;
+        }
+
+        // A helper lookup does not make a stale nonce or a reused nonce
+        // count acceptable. Ask the client to retry with a fresh nonce.
+        digest_request->flags.stale_nonce = true;
+        auth_user->credentials(Auth::Handshake);
         return;
     }
 

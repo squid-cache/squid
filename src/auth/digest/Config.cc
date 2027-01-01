@@ -497,6 +497,11 @@ Auth::Digest::Config::fixHeader(Auth::UserRequest::Pointer auth_user_request, Ht
                 nonce = digest_user->currentNonce();
             }
         }
+
+        // Concurrent requests of the user share the credentials state checked
+        // above and may have changed it since authenticate() rejected a nonce.
+        if (const auto digest_request = dynamic_cast<const Auth::Digest::UserRequest *>(auth_user_request.getRaw()))
+            stale = stale || digest_request->flags.stale_nonce;
     }
     if (!nonce) {
         nonce = authenticateDigestNonceNew();

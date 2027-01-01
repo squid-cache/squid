@@ -839,6 +839,12 @@ IF HAVE_AUTH_MODULE_DIGEST
 		certain mainstream browser versions. Default on to check the
 		nonce count to protect from authentication replay attacks.
 
+		While on, a request whose nonce count is not higher than the
+		highest one already seen for its nonce is not accepted. Squid
+		asks the client to retry with a new nonce (stale=true). This
+		also applies to requests that a client sends in parallel with
+		one nonce and that arrive out of order.
+
 	"post_workaround" on|off
 		This is a workaround to certain buggy browsers who send an
 		incorrect request digest in POST requests when reusing the

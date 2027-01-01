@@ -56,6 +56,8 @@ public:
     char *response;
 
     struct {
+        /// authenticate() accepted the response but rejected the nonce
+        bool stale_nonce;
         bool authinfo_sent;
         bool invalid_password;
         bool helper_queried;
