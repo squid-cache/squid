@@ -13,6 +13,7 @@
 #if USE_SELECT
 
 #include "anyp/PortCfg.h"
+#include "base/RunnersRegistry.h"
 #include "comm/Connection.h"
 #include "comm/Loops.h"
 #include "compat/select.h"
@@ -46,7 +47,6 @@ static int examine_select(fd_set *, fd_set *);
 static int fdIsTcpListener(int fd);
 static int fdIsUdpListener(int fd);
 static int fdIsDns(int fd);
-static OBJH commIncomingStats;
 static int comm_check_incoming_select_handlers(int nfds, int *fds);
 static void comm_select_dns_incoming(void);
 static void commUpdateReadBits(int fd, PF * handler);
@@ -509,19 +509,42 @@ comm_select_dns_incoming(void)
     }
 }
 
-void
-Comm::SelectLoopInit(void)
+static void
+SelectLoopInit()
 {
     zero_tv.tv_sec = 0;
     zero_tv.tv_usec = 0;
     FD_ZERO(&global_readfds);
     FD_ZERO(&global_writefds);
     nreadfds = nwritefds = 0;
-
-    Mgr::RegisterAction("comm_select_incoming",
-                        "comm_incoming() stats",
-                        commIncomingStats, 0, 1);
 }
+
+static void
+commIncomingStats(StoreEntry * sentry)
+{
+    storeAppendPrintf(sentry, "Current incoming_udp_interval: %d\n",
+                      statCounter.comm_udp.interval >> Comm::Incoming::Factor);
+    storeAppendPrintf(sentry, "Current incoming_dns_interval: %d\n",
+                      statCounter.comm_dns.interval >> Comm::Incoming::Factor);
+    storeAppendPrintf(sentry, "Current incoming_tcp_interval: %d\n",
+                      statCounter.comm_tcp.interval >> Comm::Incoming::Factor);
+    storeAppendPrintf(sentry, "\n");
+    storeAppendPrintf(sentry, "Histogram of events per incoming socket type\n");
+    storeAppendPrintf(sentry, "ICP Messages handled per comm_select_udp_incoming() call:\n");
+    statCounter.comm_udp.history.dump(sentry, statHistIntDumper);
+    storeAppendPrintf(sentry, "DNS Messages handled per comm_select_dns_incoming() call:\n");
+    statCounter.comm_dns.history.dump(sentry, statHistIntDumper);
+    storeAppendPrintf(sentry, "HTTP Messages handled per comm_select_tcp_incoming() call:\n");
+    statCounter.comm_tcp.history.dump(sentry, statHistIntDumper);
+}
+
+class CommSelectRr : public RegisteredRunner
+{
+public:
+    void claimMemoryNeeds() { SelectLoopInit(); }
+    void useConfig() { Mgr::RegisterAction("comm_select_incoming", "comm_incoming() stats", commIncomingStats, 0, 1); }
+};
+DefineRunnerRegistrator(CommSelectRr);
 
 /*
  * examine_select - debug routine.
@@ -593,25 +616,6 @@ examine_select(fd_set * readfds, fd_set * writefds)
     }
 
     return 0;
-}
-
-static void
-commIncomingStats(StoreEntry * sentry)
-{
-    storeAppendPrintf(sentry, "Current incoming_udp_interval: %d\n",
-                      statCounter.comm_udp.interval >> Comm::Incoming::Factor);
-    storeAppendPrintf(sentry, "Current incoming_dns_interval: %d\n",
-                      statCounter.comm_dns.interval >> Comm::Incoming::Factor);
-    storeAppendPrintf(sentry, "Current incoming_tcp_interval: %d\n",
-                      statCounter.comm_tcp.interval >> Comm::Incoming::Factor);
-    storeAppendPrintf(sentry, "\n");
-    storeAppendPrintf(sentry, "Histogram of events per incoming socket type\n");
-    storeAppendPrintf(sentry, "ICP Messages handled per comm_select_udp_incoming() call:\n");
-    statCounter.comm_udp.history.dump(sentry, statHistIntDumper);
-    storeAppendPrintf(sentry, "DNS Messages handled per comm_select_dns_incoming() call:\n");
-    statCounter.comm_dns.history.dump(sentry, statHistIntDumper);
-    storeAppendPrintf(sentry, "HTTP Messages handled per comm_select_tcp_incoming() call:\n");
-    statCounter.comm_tcp.history.dump(sentry, statHistIntDumper);
 }
 
 void

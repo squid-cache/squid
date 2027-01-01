@@ -22,9 +22,6 @@
 namespace Comm
 {
 
-/// Initialize the module on Squid startup
-void SelectLoopInit(void);
-
 /// reset/undo/unregister the watch for an FD which was set by Comm::SetSelect()
 inline void
 ResetSelect(int fd)

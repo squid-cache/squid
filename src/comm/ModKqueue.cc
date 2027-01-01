@@ -32,6 +32,8 @@
 #include "squid.h"
 
 #if USE_KQUEUE
+
+#include "base/RunnersRegistry.h"
 #include "comm/Loops.h"
 #include "fde.h"
 #include "globals.h"
@@ -54,11 +56,6 @@ static struct kevent *kqlst;        /* kevent buffer */
 static int kqmax;                /* max structs to buffer */
 static int kqoff;                /* offset into the buffer */
 static int max_poll_time = 1000;
-
-static void commKQueueRegisterWithCacheManager(void);
-
-/* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
-/* Private functions */
 
 void
 kq_update_events(int fd, short filter, PF * handler)
@@ -116,17 +113,8 @@ kq_update_events(int fd, short filter, PF * handler)
     }
 }
 
-/* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
-/* Public functions */
-
-/*
- * comm_select_init
- *
- * This is a needed exported function which will be called to initialise
- * the network loop code.
- */
-void
-Comm::SelectLoopInit(void)
+static void
+SelectLoopInit()
 {
     kq = kqueue();
 
@@ -139,9 +127,15 @@ Comm::SelectLoopInit(void)
     kqlst = (struct kevent *)xmalloc(sizeof(*kqlst) * kqmax);
     zero_timespec.tv_sec = 0;
     zero_timespec.tv_nsec = 0;
-
-    commKQueueRegisterWithCacheManager();
 }
+
+class CommKqueueRr : public RegisteredRunner
+{
+public:
+    void claimMemoryNeeds() { SelectLoopInit(); }
+    // TODO: add commIncomingStats manager report like other I/O modules
+};
+DefineRunnerRegistrator(CommKqueueRr);
 
 /*
  * comm_setselect
@@ -272,11 +266,6 @@ void
 Comm::QuickPollRequired(void)
 {
     max_poll_time = 10;
-}
-
-static void
-commKQueueRegisterWithCacheManager(void)
-{
 }
 
 #endif /* USE_KQUEUE */

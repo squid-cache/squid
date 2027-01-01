@@ -29,6 +29,7 @@
 #if USE_DEVPOLL
 
 #include "base/IoManip.h"
+#include "base/RunnersRegistry.h"
 #include "comm/Loops.h"
 #include "compat/unistd.h"
 #include "fd.h"
@@ -141,33 +142,12 @@ comm_update_fd(int fd, pollfd_events_t events)
     devpoll_update.pfds[devpoll_update.cur].revents = 0;
 }
 
-static void commIncomingStats(StoreEntry *sentry)
-{
-    storeAppendPrintf(sentry, "Total number of devpoll loops: %ld\n", statCounter.select_loops);
-    storeAppendPrintf(sentry, "Histogram of returned filedescriptors\n");
-    statCounter.select_fds_hist.dump(sentry, statHistIntDumper);
-}
-
-static void
-commDevPollRegisterWithCacheManager(void)
-{
-    Mgr::RegisterAction(
-        "comm_devpoll_incoming",
-        "comm_incoming() stats",
-        commIncomingStats,
-        0,
-        1
-    );
-}
-
-/* PUBLIC FUNCTIONS */
-
 /** \brief Initialise /dev/poll support
  *
  * Allocates memory, opens /dev/poll device handle.
  */
-void
-Comm::SelectLoopInit(void)
+static void
+SelectLoopInit()
 {
     /* allocate memory first before attempting to open poll device */
     /* This tracks the FD devpoll offset+state */
@@ -198,9 +178,23 @@ Comm::SelectLoopInit(void)
     }
 
     fd_open(devpoll_fd, FD_UNKNOWN, "devpoll ctl");
-
-    commDevPollRegisterWithCacheManager();
 }
+
+static void
+commIncomingStats(StoreEntry *sentry)
+{
+    storeAppendPrintf(sentry, "Total number of devpoll loops: %ld\n", statCounter.select_loops);
+    storeAppendPrintf(sentry, "Histogram of returned filedescriptors\n");
+    statCounter.select_fds_hist.dump(sentry, statHistIntDumper);
+}
+
+class CommDevPollRr : public RegisteredRunner
+{
+public:
+    void claimMemoryNeeds() { SelectLoopInit(); }
+    void useConfig() { Mgr::RegisterAction("comm_devpoll_incoming", "comm_incoming() stats", commIncomingStats, 0, 1); }
+};
+DefineRunnerRegistrator(CommDevPollRr);
 
 /** \brief Set polling state of file descriptor and callback functions
  *

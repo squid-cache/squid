@@ -347,7 +347,7 @@ MyTestProgram::startup()
 
     Mem::Init();
     fde::Init();
-    comm_init();
+    RunRegisteredHere(RegisteredRunner::claimMemoryNeeds); // for Comm select loop initialization
     httpHeaderInitModule(); /* must go before any header processing (e.g. the one in errorInitialize) */
 
     mem_policy = createRemovalPolicy(Config.replPolicy);
