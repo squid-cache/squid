@@ -2763,9 +2763,7 @@ ConnStateData::getSslContextDone(Security::ContextPointer &ctx)
     if (!httpsCreate(this, ctx))
         return;
 
-    // bumped intercepted conns should already have Config.Timeout.request set
-    // but forwarded connections may only have Config.Timeout.lifetime. [Re]set
-    // to make sure the connection does not get stuck on non-SSL clients.
+    // Give the client a fresh request_timeout to complete the TLS handshake.
     resetReadTimeout(Config.Timeout.request);
 
     switchedToHttps_ = true;
@@ -2905,6 +2903,10 @@ ConnStateData::parseTlsHandshake()
             clientConnection->close();
         return;
     }
+
+    // As with a parsed HTTP request, we are no longer waiting for client
+    // input. SslBump processing may take longer than request_timeout.
+    extendLifetime();
 
     if (!sslServerBump || sslServerBump->act.step1 == Ssl::bumpClientFirst) { // Either means client-first.
         getSslContextStart();
@@ -3089,6 +3091,9 @@ ConnStateData::doPeekAndSpliceStep()
 
     debugs(33, 5, "PeekAndSplice mode, proceed with client negotiation. Current state:" << SSL_state_string_long(ssl));
     bio->hold(false);
+
+    // We are waiting for the client again, as in getSslContextDone().
+    resetReadTimeout(Config.Timeout.request);
 
     Comm::SetSelect(clientConnection->fd, COMM_SELECT_WRITE, clientNegotiateSSL, this, 0);
     switchedToHttps_ = true;
