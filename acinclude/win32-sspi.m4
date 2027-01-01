@@ -1,4 +1,4 @@
-dnl Copyright (C) 1996-2026 The Squid Software Foundation and contributors
+dnl Copyright (C) 1996-2027 The Squid Software Foundation and contributors
 dnl
 dnl Squid software is distributed under GPLv2+ license and includes
 dnl contributions from numerous individuals and organizations.

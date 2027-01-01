@@ -1,4 +1,4 @@
-## Copyright (C) 1996-2026 The Squid Software Foundation and contributors
+## Copyright (C) 1996-2027 The Squid Software Foundation and contributors
 ##
 ## Squid software is distributed under GPLv2+ license and includes
 ## contributions from numerous individuals and organizations.
@@ -10,7 +10,7 @@ AC_PREREQ(2.61)
 AC_CONFIG_HEADERS([include/autoconf.h])
 AC_CONFIG_AUX_DIR(cfgaux)
 AC_CONFIG_SRCDIR([src/main.cc])
-AC_COPYRIGHT([Copyright (C) 1996-2026 The Squid Software Foundation and contributors
+AC_COPYRIGHT([Copyright (C) 1996-2027 The Squid Software Foundation and contributors
 
  Squid software is distributed under GPLv2+ license and includes
  contributions from numerous individuals and organizations.
