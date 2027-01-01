@@ -77,11 +77,17 @@ public:
     char tempbuf[HTTP_REQBUF_SZ];
 
     struct Flags {
-        Flags() : storelogiccomplete(0), complete(0), headersSent(false) {}
+        Flags() : storelogiccomplete(0), complete(0), headersSent(false), plainHit(false) {}
 
         unsigned storelogiccomplete:1;
         unsigned complete:1;        ///< we have read all we can from upstream
         bool headersSent;
+
+        /// Whether cacheHit() is sending a cached response to the client.
+        /// Unlike LogTags::isTcpHit(), this flag also covers a response that
+        /// Store is still receiving for another transaction in a build with
+        /// delay pools. That build logs such a hit as TCP_MISS.
+        bool plainHit;
     } flags;
     clientStreamNode *ourNode;  /* This will go away if/when this file gets refactored some more */
 

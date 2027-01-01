@@ -683,6 +683,7 @@ clientReplyContext::cacheHit(const StoreIOBuffer result)
      * plain ol' cache hit
      */
     debugs(88, 5, "plain old HIT");
+    flags.plainHit = true;
 
 #if USE_DELAY_POOLS
     if (e->store_status != STORE_OK)
@@ -1224,7 +1225,9 @@ clientReplyContext::buildReplyHeader()
     const bool is_hit = http->loggingTags().isTcpHit();
     HttpRequest *request = http->request;
 
-    if (is_hit || collapsedRevalidation == crSlave)
+    // is_hit is not enough: A build with delay pools logs a hit on a response
+    // that Store is still receiving as TCP_MISS.
+    if (is_hit || flags.plainHit || collapsedRevalidation == crSlave)
         hdr->delById(Http::HdrType::SET_COOKIE);
     // TODO: RFC 2965 : Must honour Cache-Control: no-cache="set-cookie2" and remove header.
 
