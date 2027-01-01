@@ -82,8 +82,8 @@ public:
     TunnelStateData &operator =(const TunnelStateData &); // do not implement
 
     class Connection;
-    static void ReadClient(const Comm::ConnectionPointer &, char *buf, size_t len, Comm::Flag errcode, int xerrno, void *data);
-    static void ReadServer(const Comm::ConnectionPointer &, char *buf, size_t len, Comm::Flag errcode, int xerrno, void *data);
+    static void ReadClient(const Comm::ConnectionPointer &, char *, size_t, Comm::Flag, int, void *);
+    static void ReadServer(const Comm::ConnectionPointer &, char *, size_t, Comm::Flag, int, void *);
     static void WriteClientDone(const Comm::ConnectionPointer &, char *buf, size_t len, Comm::Flag flag, int xerrno, void *data);
     static void WriteServerDone(const Comm::ConnectionPointer &, char *buf, size_t len, Comm::Flag flag, int xerrno, void *data);
 
@@ -145,7 +145,7 @@ public:
         void noteEof();
 
         int bytesWanted(int lower=0, int upper = INT_MAX) const;
-        void bytesIn(int const &);
+        void bytesIn();
 #if USE_DELAY_POOLS
 
         void setDelayId(DelayId const &);
@@ -157,13 +157,13 @@ public:
         void dataSent (size_t amount);
         /// writes 'b' buffer, setting the 'writer' member to 'callback'.
         void write(const char *b, int size, AsyncCall::Pointer &callback, FREE * free_func);
-        int len;
 
         /// The role of the agent we are communicating with.
         /// This string literal is only used for debugging.
         const char * const side;
 
-        char *buf;
+        SBuf buf; ///< bytes being written to the other side
+        int readLimit = 0; ///< bytes allowed by delay pools when scheduling the read
         AsyncCall::Pointer writer; ///< pending Comm::Write callback
         uint64_t *size_ptr;      /* pointer to size in an ConnStateData for logging */
 
@@ -222,6 +222,8 @@ public:
     PeeringActivityTimer peeringTimer;
 
     void copyRead(Connection &from, Connection &to, IOCB *completion);
+    void waitForRead(Connection &, IOCB *);
+    bool readNow(Connection &, IOCB *, CommIoCbParams &);
 
     /// continue to set up connection to a peer, going async for SSL peers
     void connectToPeer(const Comm::ConnectionPointer &);
@@ -280,9 +282,9 @@ private:
 
 public:
     bool keepGoingAfterRead(size_t len, Comm::Flag errcode, int xerrno, Connection &from, Connection &to);
-    void copy(size_t len, Connection &from, Connection &to, IOCB *);
-    void readServer(char *buf, size_t len, Comm::Flag errcode, int xerrno);
-    void readClient(char *buf, size_t len, Comm::Flag errcode, int xerrno);
+    void copy(Connection &from, Connection &to, IOCB *);
+    void readServer();
+    void readClient();
     void writeClientDone(char *buf, size_t len, Comm::Flag flag, int xerrno);
     void writeServerDone(char *buf, size_t len, Comm::Flag flag, int xerrno);
 
@@ -316,8 +318,8 @@ operator <<(std::ostream &os, const TunnelStateData::Connection &c)
     if (c.conn)
         os << ' ' << c.conn->id;
 
-    if (c.len)
-        os << " buf=" << c.len;
+    if (!c.buf.isEmpty())
+        os << " buf=" << c.buf.length();
 
     if (c.writer)
         os << " writing";
@@ -480,9 +482,7 @@ TunnelStateData::~TunnelStateData()
 }
 
 TunnelStateData::Connection::Connection(const char * const aSide):
-    len(0),
     side(aSide),
-    buf(static_cast<char *>(xmalloc(SQUID_TCP_SO_RCVBUF))),
     size_ptr(nullptr),
     delayedLoops(0),
     dirty(false),
@@ -495,8 +495,6 @@ TunnelStateData::Connection::~Connection()
 {
     if (readPending)
         eventDelete(readPendingFunc, readPending);
-
-    safe_free(buf);
 }
 
 const char *
@@ -569,14 +567,12 @@ TunnelStateData::Connection::bytesWanted(int lowerbound, int upperbound) const
 }
 
 void
-TunnelStateData::Connection::bytesIn(int const &count)
+TunnelStateData::Connection::bytesIn()
 {
-    debugs(26, 3, "len=" << len << " + count=" << count);
+    debugs(26, 3, "received " << buf.length() << " bytes");
 #if USE_DELAY_POOLS
-    delayId.bytesIn(count);
+    delayId.bytesIn(buf.length());
 #endif
-
-    len += count;
 }
 
 /// update "hierarchy" annotations with a new (possibly failed) destination
@@ -621,38 +617,34 @@ TunnelStateData::Connection::debugLevelForError(int const xerrno) const
 
 /* Read from server side and queue it for writing to the client */
 void
-TunnelStateData::ReadServer(const Comm::ConnectionPointer &c, char *buf, size_t len, Comm::Flag errcode, int xerrno, void *data)
+TunnelStateData::ReadServer(const Comm::ConnectionPointer &c, char *, size_t, Comm::Flag flag, int, void *data)
 {
     TunnelStateData *tunnelState = (TunnelStateData *)data;
     assert(cbdataReferenceValid(tunnelState));
     debugs(26, 3, c);
 
-    tunnelState->readServer(buf, len, errcode, xerrno);
+    if (flag != Comm::ERR_CLOSING)
+        tunnelState->readServer();
 }
 
 void
-TunnelStateData::readServer(char *, size_t len, Comm::Flag errcode, int xerrno)
+TunnelStateData::readServer()
 {
-    debugs(26, 3, server << ", read " << len << " bytes, err=" << errcode);
-    server.delayedLoops=0;
-
-    /*
-     * Bail out early on Comm::ERR_CLOSING
-     * - close handlers will tidy up for us
-     */
-
-    if (errcode == Comm::ERR_CLOSING)
+    CommIoCbParams rd(this);
+    if (!readNow(server, ReadServer, rd))
         return;
 
+    const auto len = rd.size;
+    debugs(26, 3, server << ", read " << len << " bytes, err=" << rd.flag);
     if (len > 0) {
-        server.bytesIn(len);
+        server.bytesIn();
         statCounter.server.all.kbytes_in += len;
         statCounter.server.other.kbytes_in += len;
         request->hier.notePeerRead();
     }
 
-    if (keepGoingAfterRead(len, errcode, xerrno, server, client))
-        copy(len, server, client, WriteClientDone);
+    if (keepGoingAfterRead(len, rd.flag, rd.xerrno, server, client))
+        copy(server, client, WriteClientDone);
 }
 
 void
@@ -666,35 +658,31 @@ TunnelStateData::Connection::error(int const xerrno)
 
 /* Read from client side and queue it for writing to the server */
 void
-TunnelStateData::ReadClient(const Comm::ConnectionPointer &, char *buf, size_t len, Comm::Flag errcode, int xerrno, void *data)
+TunnelStateData::ReadClient(const Comm::ConnectionPointer &, char *, size_t, Comm::Flag flag, int, void *data)
 {
     TunnelStateData *tunnelState = (TunnelStateData *)data;
     assert (cbdataReferenceValid (tunnelState));
 
-    tunnelState->readClient(buf, len, errcode, xerrno);
+    if (flag != Comm::ERR_CLOSING)
+        tunnelState->readClient();
 }
 
 void
-TunnelStateData::readClient(char *, size_t len, Comm::Flag errcode, int xerrno)
+TunnelStateData::readClient()
 {
-    debugs(26, 3, client << ", read " << len << " bytes, err=" << errcode);
-    client.delayedLoops=0;
-
-    /*
-     * Bail out early on Comm::ERR_CLOSING
-     * - close handlers will tidy up for us
-     */
-
-    if (errcode == Comm::ERR_CLOSING)
+    CommIoCbParams rd(this);
+    if (!readNow(client, ReadClient, rd))
         return;
 
+    const auto len = rd.size;
+    debugs(26, 3, client << ", read " << len << " bytes, err=" << rd.flag);
     if (len > 0) {
-        client.bytesIn(len);
+        client.bytesIn();
         statCounter.client_http.kbytes_in += len;
     }
 
-    if (keepGoingAfterRead(len, errcode, xerrno, client, server))
-        copy(len, client, server, WriteServerDone);
+    if (keepGoingAfterRead(len, rd.flag, rd.xerrno, client, server))
+        copy(client, server, WriteServerDone);
 }
 
 /// Updates state after reading from client or server.
@@ -735,7 +723,7 @@ TunnelStateData::keepGoingAfterRead(size_t len, Comm::Flag errcode, int xerrno, 
         from.conn->close();
 
         /* Only close the remote end if we've finished queueing data to it */
-        if (from.len == 0 && Comm::IsConnOpen(to.conn) ) {
+        if (from.buf.isEmpty() && Comm::IsConnOpen(to.conn)) {
             to.conn->close();
         }
         return false;
@@ -758,12 +746,12 @@ TunnelStateData::keepGoingAfterRead(size_t len, Comm::Flag errcode, int xerrno, 
 }
 
 void
-TunnelStateData::copy(size_t len, Connection &from, Connection &to, IOCB *completion)
+TunnelStateData::copy(Connection &from, Connection &to, IOCB *completion)
 {
     debugs(26, 3, "Schedule Write");
     AsyncCall::Pointer call = commCbCall(5,5, "TunnelBlindCopyWriteHandler",
                                          CommIoCbPtrFun(completion, this));
-    to.write(from.buf, len, call, nullptr);
+    to.write(from.buf.rawContent(), from.buf.length(), call, nullptr);
 }
 
 /* Writes data from the client buffer to the server side */
@@ -833,9 +821,9 @@ TunnelStateData::WriteClientDone(const Comm::ConnectionPointer &, char *buf, siz
 void
 TunnelStateData::Connection::dataSent(size_t amount)
 {
-    debugs(26, 3, "len=" << len << " - amount=" << amount);
-    assert(amount == (size_t)len);
-    len =0;
+    debugs(26, 3, "len=" << buf.length() << " - amount=" << amount);
+    assert(amount == buf.length());
+    buf = SBuf(); // unlike clear(), release the storage while waiting for more data
     /* increment total object size */
 
     if (size_ptr)
@@ -985,7 +973,7 @@ TunnelStateData::copyRead(Connection &from, Connection &to, IOCB * const complet
 {
     debugs(26, 5, "from=" << from << "; writing to=" << to);
 
-    assert(from.len == 0);
+    assert(from.buf.isEmpty());
     // If only the minimum permitted read size is going to be attempted
     // then we schedule an event to try again in a few I/O cycles.
     // Allow at least 1 byte to be read every (0.3*10) seconds.
@@ -999,9 +987,38 @@ TunnelStateData::copyRead(Connection &from, Connection &to, IOCB * const complet
         return;
     }
 
-    AsyncCall::Pointer call = commCbCall(5,4, "TunnelBlindCopyReadHandler",
+    from.readLimit = bw;
+    waitForRead(from, completion);
+}
+
+void
+TunnelStateData::waitForRead(Connection &from, IOCB * const completion)
+{
+    AsyncCall::Pointer call = commCbCall(5, 4, "TunnelBlindCopyReadHandler",
                                          CommIoCbPtrFun(completion, this));
-    comm_read(from.conn, from.buf, bw, call);
+    Comm::Read(from.conn, call);
+}
+
+/// Returns false if we have to wait for another readiness notification.
+bool
+TunnelStateData::readNow(Connection &from, IOCB * const completion, CommIoCbParams &rd)
+{
+    Assure(from.buf.isEmpty());
+    rd.conn = from.conn;
+    rd.size = from.readLimit;
+    from.buf.reserveCapacity(from.readLimit);
+    if (Comm::ReadNow(rd, from.buf) == Comm::INPROGRESS) {
+        // Retry the same read without holding storage or rechecking delay pools.
+        from.buf = SBuf();
+        waitForRead(from, completion);
+        return false;
+    }
+
+    if (rd.flag == Comm::ENDFILE)
+        rd.flag = Comm::OK; // keepGoingAfterRead() expects a successful zero-byte read
+
+    from.delayedLoops = 0;
+    return true;
 }
 
 void
@@ -1009,12 +1026,12 @@ TunnelStateData::copyClientBytes()
 {
     if (preReadClientData.length()) {
         debugs(26, 7, "pre-read bytes: " << preReadClientData.length());
-        size_t copyBytes = preReadClientData.length() > SQUID_TCP_SO_RCVBUF ? SQUID_TCP_SO_RCVBUF : preReadClientData.length();
-        memcpy(client.buf, preReadClientData.rawContent(), copyBytes);
-        preReadClientData.consume(copyBytes);
-        client.bytesIn(copyBytes);
-        if (keepGoingAfterRead(copyBytes, Comm::OK, 0, client, server))
-            copy(copyBytes, client, server, TunnelStateData::WriteServerDone);
+        client.buf = preReadClientData.consume(SQUID_TCP_SO_RCVBUF);
+        if (preReadClientData.isEmpty())
+            preReadClientData = SBuf();
+        client.bytesIn();
+        if (keepGoingAfterRead(client.buf.length(), Comm::OK, 0, client, server))
+            copy(client, server, TunnelStateData::WriteServerDone);
     } else
         copyRead(client, server, ReadClient);
 }
@@ -1024,12 +1041,12 @@ TunnelStateData::copyServerBytes()
 {
     if (preReadServerData.length()) {
         debugs(26, 7, "pre-read bytes: " << preReadServerData.length());
-        size_t copyBytes = preReadServerData.length() > SQUID_TCP_SO_RCVBUF ? SQUID_TCP_SO_RCVBUF : preReadServerData.length();
-        memcpy(server.buf, preReadServerData.rawContent(), copyBytes);
-        preReadServerData.consume(copyBytes);
-        server.bytesIn(copyBytes);
-        if (keepGoingAfterRead(copyBytes, Comm::OK, 0, server, client))
-            copy(copyBytes, server, client, TunnelStateData::WriteClientDone);
+        server.buf = preReadServerData.consume(SQUID_TCP_SO_RCVBUF);
+        if (preReadServerData.isEmpty())
+            preReadServerData = SBuf();
+        server.bytesIn();
+        if (keepGoingAfterRead(server.buf.length(), Comm::OK, 0, server, client))
+            copy(server, client, TunnelStateData::WriteClientDone);
     } else
         copyRead(server, client, ReadServer);
 }
@@ -1054,11 +1071,12 @@ tunnelStartShoveling(TunnelStateData *tunnelState)
     if (cbdataReferenceValid(tunnelState)) {
 
         // Shovel any payload already pushed into reply buffer by the server response
-        if (!tunnelState->server.len)
+        if (tunnelState->server.buf.isEmpty())
             tunnelState->copyServerBytes();
         else {
-            debugs(26, DBG_DATA, "Tunnel server PUSH Payload: \n" << Raw("", tunnelState->server.buf, tunnelState->server.len) << "\n----------");
-            tunnelState->copy(tunnelState->server.len, tunnelState->server, tunnelState->client, TunnelStateData::WriteClientDone);
+            const auto &payload = tunnelState->server.buf;
+            debugs(26, DBG_DATA, "Tunnel server PUSH Payload: \n" << Raw("", payload.rawContent(), payload.length()) << "\n----------");
+            tunnelState->copy(tunnelState->server, tunnelState->client, TunnelStateData::WriteClientDone);
         }
 
         if (tunnelState->http.valid() && tunnelState->http->getConn() && !tunnelState->http->getConn()->inBuf.isEmpty()) {
@@ -1101,7 +1119,7 @@ void
 TunnelStateData::tunnelEstablishmentDone(Http::TunnelerAnswer &answer)
 {
     peerWait.finish();
-    server.len = 0;
+    server.buf = SBuf();
 
     // XXX: al->http.code (i.e. *status_ptr) should not be (re)set
     // until we actually start responding to the client. Right here/now, we only
