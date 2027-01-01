@@ -64,14 +64,7 @@ Auth::Basic::User::updateCached(Auth::Basic::User *from)
     debugs(29, 9, "Found user '" << from->username() << "' already in the user cache as '" << this << "'");
 
     assert(strcmp(from->username(), username()) == 0);
-
-    if (strcmp(from->passwd, passwd)) {
-        debugs(29, 4, "new password found. Updating in user master record and resetting auth state to unchecked");
-        credentials(Auth::Unchecked);
-        xfree(passwd);
-        passwd = from->passwd;
-        from->passwd = nullptr;
-    }
+    assert(strcmp(from->passwd, passwd) == 0);
 
     if (credentials() == Auth::Failed) {
         debugs(29, 4, "last attempt to authenticate this user failed, resetting auth state to unchecked");

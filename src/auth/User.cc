@@ -226,6 +226,16 @@ Auth::User::addIp(Ip::Address ipaddr)
     debugs(29, 2, "user '" << username() << "' has been seen at a new IP address (" << ipaddr << ")");
 }
 
+void
+Auth::User::takeIpsFrom(User &from)
+{
+    clearIp();
+    ip_list = from.ip_list;
+    ipcount = from.ipcount;
+    from.ip_list = dlink_list();
+    from.ipcount = 0;
+}
+
 SBuf
 Auth::User::BuildUserKey(const char *username, const char *realm)
 {
