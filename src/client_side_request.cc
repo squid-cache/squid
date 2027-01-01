@@ -1513,6 +1513,15 @@ ClientHttpRequest::checkForInternalAccess()
     if (request->url.port() == getMyPort() && internalHostnameIs(SBuf(request->url.host()))) {
         debugs(33, 3, "internal URL found: " << request->url.getScheme() << "://" << request->url.authority(true));
         request->flags.internal = true;
+        // Internal resources do not use URL userinfo. Remove it so that
+        // URL-based ACLs (e.g., the default "manager" ACL) check the same
+        // authority as the code above. Those ACLs match a decoded URL, and
+        // decoded userinfo may look like other URL components.
+        if (!request->url.userInfo().isEmpty()) {
+            debugs(33, 3, "ignoring userinfo in internal URL");
+            request->url.userInfo(SBuf());
+            setLogUriToRequestUri();
+        }
     } else if (Config.onoff.global_internal_static && internalStaticCheck(request->url.path())) {
         debugs(33, 3, "internal URL found: " << request->url.getScheme() << "://" << request->url.authority(true) << " (global_internal_static on)");
         request->url.setScheme(AnyP::PROTO_HTTP, "http");
