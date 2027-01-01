@@ -9,6 +9,7 @@
 /* DEBUG: section 83    SSL-Bump Server/Peer negotiation */
 
 #include "squid.h"
+#include "base/CharacterSet.h"
 #include "base/IoManip.h"
 #include "sbuf/Stream.h"
 #include "security/Handshake.h"
@@ -540,8 +541,20 @@ Security::HandshakeParser::parseSniExtension(const SBuf &extensionData) const
         serverName.success();
 
         if (nameType == 0) {
+            // RFC 6066 Section 3: HostName is a "fully qualified DNS hostname"
+            // represented "as a byte string using ASCII encoding". We accept
+            // letters, digits, hyphens, dots, and (for compatibility with
+            // some deployed names) underscores. Upon detecting a violation,
+            // this parser ignores the entire extension, as if the sender did
+            // not supply any name: A malformed host_name must not reach the
+            // code that treats TlsDetails::serverName as a host name.
+            static const auto hostNameChars = CharacterSet("host_name", "-._") + CharacterSet::ALPHA + CharacterSet::DIGIT;
+            if (name.isEmpty() || name.findFirstNotOf(hostNameChars) != SBuf::npos) {
+                debugs(83, 3, "ignoring malformed host_name; length=" << name.length());
+                return SBuf();
+            }
             debugs(83, 3, "host_name=" << name);
-            return name; // it may be empty
+            return name;
         }
         // else we just parsed a new/unsupported NameType which,
         // according to RFC 6066, MUST begin with a 16-bit length field
