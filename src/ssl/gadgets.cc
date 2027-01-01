@@ -1092,13 +1092,14 @@ static const char *getSubjectEntry(X509 *x509, int nid)
     if (!x509)
         return nullptr;
 
-    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
-
     const auto nm = X509_get_subject_name(x509);
-    int pos = -1;
-    pos = X509_NAME_get_index_by_NID(nm, nid, pos);
+    if (!nm)
+        return nullptr;
+
+    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
+    const auto pos = X509_NAME_get_index_by_NID(nm, nid, -1);
     if (pos < 0) {
-        debugs(83, 3, (pos == -2 ? "Invalid" : "Missing") << " SSL certificate subject name");
+        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate subject name entry");
         return nullptr;
     }
 
