@@ -855,32 +855,45 @@ Ssl::InitClientContext(Security::ContextPointer &ctx, Security::PeerOptions &pee
     return true;
 }
 
-/// \ingroup ServerProtocolSSLInternal
-static const char *
-ssl_get_attribute(X509_NAME * name, const char *attribute_name)
+const char *
+Ssl::GetAttributeByNid(X509_NAME *nm, int nid)
 {
     static char buffer[1024];
     buffer[0] = '\0';
 
-    if (strcmp(attribute_name, "DN") == 0) {
-        X509_NAME_oneline(name, buffer, sizeof(buffer));
-    } else {
-        int nid = OBJ_txt2nid(const_cast<char *>(attribute_name));
-        if (nid == 0) {
-            debugs(83, DBG_IMPORTANT, "WARNING: Unknown SSL attribute name '" << attribute_name << "'");
-            return nullptr;
-        }
-        int pos = -1;
-        pos = X509_NAME_get_index_by_NID(name, nid, pos);
-        if (pos < 0) {
-            debugs(83, 3, (pos == -2 ? "Invalid" : "Missing") << " SSL attribute name '" << attribute_name << "'");
-            return nullptr;
-        }
-        auto str = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(name, pos));
-        xstrncpy(buffer, reinterpret_cast<const char *>(ASN1_STRING_get0_data(str)), sizeof(buffer));
+    const auto pos = X509_NAME_get_index_by_NID(nm, nid, -1);
+    if (pos < 0) {
+        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate attribute " << OBJ_nid2txt(nid));
+        return nullptr;
     }
 
-    return *buffer ? buffer : nullptr;
+    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
+    // Answer: use ParseAsUtf8(X509_NAME_ENTRY_get_object(...)) when we can return an SBuf (and throw safely).
+
+    const auto str = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(nm, pos));
+    const auto copyLimit = min(sizeof(buffer), ASN1_STRING_get_length(str));
+    // XXX: truncates on NIL characters, or large entries
+    xstrncpy(buffer, reinterpret_cast<const char *>(ASN1_STRING_get0_data(str)), copyLimit);
+    return (*buffer ? buffer : nullptr);
+}
+
+/// \ingroup ServerProtocolSSLInternal
+static const char *
+ssl_get_attribute(X509_NAME * name, const char *attribute_name)
+{
+    if (strcmp(attribute_name, "DN") == 0) {
+        static char buffer[1024];
+        buffer[0] = '\0';
+
+        X509_NAME_oneline(name, buffer, sizeof(buffer));
+        return *buffer ? buffer : nullptr;
+    }
+
+    if (const auto nid = OBJ_txt2nid(const_cast<char *>(attribute_name)))
+        return Ssl::GetAttributeByNid(name, nid);
+
+    debugs(83, DBG_IMPORTANT, "WARNING: Unknown attribute '" << attribute_name << "'");
+    return nullptr;
 }
 
 /// \ingroup ServerProtocolSSLInternal

@@ -60,6 +60,7 @@ SBuf sslGetUserCertificatePEM(SSL *) STUB_RETVAL(SBuf())
 SBuf sslGetUserCertificateChainPEM(SSL *) STUB_RETVAL(SBuf())
 namespace Ssl
 {
+const char *GetAttributeByNid(X509_NAME *, int) STUB_RETVAL(nullptr)
 //GETX509ATTRIBUTE GetX509UserAttribute;
 //GETX509ATTRIBUTE GetX509CAAttribute;
 //GETX509ATTRIBUTE GetX509Fingerprint;

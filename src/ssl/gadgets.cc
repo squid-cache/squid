@@ -14,6 +14,7 @@
 #include "sbuf/Stream.h"
 #include "security/Io.h"
 #include "ssl/gadgets.h"
+#include "ssl/support.h"
 
 /// whether to supply a digest algorithm name when calling X509_sign() with the given key
 static bool
@@ -1087,8 +1088,6 @@ bool Ssl::certificateMatchesProperties(X509 *cert, CertificateProperties const &
 
 static const char *getSubjectEntry(X509 *x509, int nid)
 {
-    static char name[1024] = ""; // stores common name (CN)
-
     if (!x509)
         return nullptr;
 
@@ -1098,16 +1097,7 @@ static const char *getSubjectEntry(X509 *x509, int nid)
         return nullptr;
     }
 
-    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
-    const auto pos = X509_NAME_get_index_by_NID(nm, nid, -1);
-    if (pos < 0) {
-        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate subject name entry");
-        return nullptr;
-    }
-
-    const auto str = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(nm, pos));
-    xstrncpy(name, reinterpret_cast<const char *>(ASN1_STRING_get0_data(str)), sizeof(name));
-    return (*name ? name : nullptr);
+    return Ssl::GetAttributeByNid(nm, nid);
 }
 
 const char *Ssl::CommonHostName(X509 *x509)
