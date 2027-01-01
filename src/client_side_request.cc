@@ -1782,27 +1782,35 @@ ClientHttpRequest::setErrorUri(const char *aUri)
 }
 
 // XXX: This should not be a _request_ method. Move range_iter elsewhere.
-int64_t
+std::optional<int64_t>
 ClientHttpRequest::prepPartialResponseGeneration()
 {
     assert(request);
     assert(request->range);
 
+    const auto multipart = request->range->specs.size() > 1;
+    if (multipart)
+        range_iter.boundary = rangeBoundaryStr(); // mRangeCLen() needs it
+
+    // compute the length before changing range_iter and out.offset: the
+    // caller ignores the Range header when the length does not fit
+    assert(request->range->begin() != request->range->end());
+    const auto &firstRange = *request->range->begin();
+    assert(firstRange);
+    const auto clen = multipart ? mRangeCLen() : std::optional<int64_t>(firstRange->length);
+    if (!clen)
+        return clen;
+
     range_iter.pos = request->range->begin();
     range_iter.end = request->range->end();
     range_iter.debt_size = 0;
-    const auto multipart = request->range->specs.size() > 1;
-    if (multipart)
-        range_iter.boundary = rangeBoundaryStr();
     range_iter.valid = true; // TODO: Remove.
     range_iter.updateSpec(); // TODO: Refactor to initialize rather than update.
 
     assert(range_iter.pos != range_iter.end);
-    const auto &firstRange = *range_iter.pos;
-    assert(firstRange);
     out.offset = firstRange->offset;
 
-    return multipart ? mRangeCLen() : firstRange->length;
+    return clen;
 }
 
 #if USE_ADAPTATION
