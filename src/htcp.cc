@@ -13,6 +13,7 @@
 #include "acl/Acl.h"
 #include "acl/FilledChecklist.h"
 #include "base/AsyncCallbacks.h"
+#include "base/CharacterSet.h"
 #include "base/RunnersRegistry.h"
 #include "CachePeer.h"
 #include "CachePeers.h"
@@ -626,6 +627,18 @@ htcpSend(const char *buf, int len, Ip::Address &to)
         ++statCounter.htcp.pkts_sent;
 }
 
+/// whether the given c-string has whitespace or ASCII control characters
+static bool
+htcpHasWhitespaceOrCtl(const char * const str)
+{
+    static const auto prohibited = (CharacterSet::CTL + CharacterSet::SP).rename("CTL+SP");
+    for (auto p = str; *p; ++p) {
+        if (prohibited[*p])
+            return true;
+    }
+    return false;
+}
+
 /*
  * Unpack an HTCP SPECIFIER in place
  * This will overwrite any following AUTH block
@@ -730,6 +743,14 @@ htcpUnpackSpecifier(char *buf, int sz)
      * AUTH block.
      */
     *buf = '\0';
+
+    // Like icpGetRequest(), reject URIs with whitespace (and other control
+    // characters): Valid URIs have none, AnyP::Uri::parse() ignores path
+    // bytes after CR or LF, and our callers log s->uri without encoding it.
+    if (htcpHasWhitespaceOrCtl(s->uri)) {
+        debugs(31, 3, "URI has whitespace or control characters");
+        return nil;
+    }
 
     // Parse the request
     method.HttpRequestMethodXXX(s->method);
