@@ -2332,6 +2332,30 @@ tests_testStatHist_LDADD = \
 	$(COMPAT_LIB)
 tests_testStatHist_LDFLAGS = $(LIBADD_DL)
 
+## Tests of ssl/*
+
+if ENABLE_SSL
+check_PROGRAMS += tests/testSslGadgets
+tests_testSslGadgets_SOURCES = \
+	tests/testSslGadgets.cc
+tests_testSslGadgets_LDADD = \
+	ssl/libsslutil.la \
+	ip/libip.la \
+	sbuf/libsbuf.la \
+	debug/libdebug.la \
+	error/liberror.la \
+	comm/libminimal.la \
+	mem/libminimal.la \
+	anyp/libanyp.la \
+	base/libbase.la \
+	time/libtime.la \
+	$(SSLLIB) \
+	$(LIBCPPUNIT_LIBS) \
+	$(COMPAT_LIB) \
+	$(XTRA_LIBS)
+tests_testSslGadgets_LDFLAGS = $(LIBADD_DL)
+endif
+
 ## Tests of ConfigParser
 
 check_PROGRAMS += tests/testConfigParser
