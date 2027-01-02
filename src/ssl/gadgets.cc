@@ -968,7 +968,7 @@ Ssl::GetAttributeByNid(const X509_NAME &nm, int nid)
 
     const auto pos = X509_NAME_get_index_by_NID(&nm, nid, -1);
     if (pos < 0) {
-        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate attribute " << OBJ_nid2txt(nid));
+        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate attribute " << OBJ_nid2ln(nid));
         return nullptr;
     }
 
@@ -976,7 +976,7 @@ Ssl::GetAttributeByNid(const X509_NAME &nm, int nid)
     // Answer: use ParseAsUtf8(X509_NAME_ENTRY_get_object(...)) when we can return an SBuf (and throw safely).
 
     const auto str = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(&nm, pos));
-    const auto copyLimit = min(sizeof(buffer), ASN1_STRING_get_length(str));
+    const auto copyLimit = min(sizeof(buffer), (size_t)ASN1_STRING_length(str));
     // XXX: truncates on NIL characters, or large entries
     xstrncpy(buffer, reinterpret_cast<const char *>(ASN1_STRING_get0_data(str)), copyLimit);
     return (*buffer ? buffer : nullptr);
