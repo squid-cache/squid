@@ -111,8 +111,6 @@ namespace Ssl
 typedef char const *GETX509ATTRIBUTE(X509 *, const char *);
 typedef SBuf GETX509PEM(X509 *);
 
-const char *GetAttributeByNid(X509_NAME *, int nid);
-
 /// \ingroup ServerProtocolSSLAPI
 GETX509ATTRIBUTE GetX509UserAttribute;
 
