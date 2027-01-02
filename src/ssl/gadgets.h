@@ -167,8 +167,6 @@ bool WritePrivateKey(BIO_Pointer &bio, const Security::PrivateKeyPointer &pkey);
 /// a RAII wrapper for the memory-allocating flavor of X509_NAME_oneline()
 UniqueCString OneLineSummary(X509_NAME &);
 
-const char *GetAttributeByNid(const X509_NAME &, int nid);
-
 /**
   \ingroup SslCrtdSslAPI
  * Supported certificate signing algorithms
@@ -287,6 +285,9 @@ bool certificateMatchesProperties(X509 *peer_cert, CertificateProperties const &
    * Uses static memory to temporary store the extracted name.
 */
 const char *CommonHostName(X509 *x509);
+
+/// \returns the value of NID (if any), from X.509 Subject, Issuer etc
+const char *GetAttributeByNid(const X509_NAME &, int nid);
 
 /// converts ASN1_STRING to SBuf
 SBuf AsnToSBuf(const ASN1_STRING &);
