@@ -960,6 +960,28 @@ Ssl::OneLineSummary(X509_NAME &name)
     return Ssl::UniqueCString(X509_NAME_oneline(&name, nullptr, 0));
 }
 
+const char *
+Ssl::GetAttributeByNid(const X509_NAME &nm, int nid)
+{
+    static char buffer[1024];
+    buffer[0] = '\0';
+
+    const auto pos = X509_NAME_get_index_by_NID(&nm, nid, -1);
+    if (pos < 0) {
+        debugs(83, 3, (pos == -2 ? "invalid" : "missing") << " certificate attribute " << OBJ_nid2ln(nid));
+        return nullptr;
+    }
+
+    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
+    // Answer: use ParseAsUtf8(X509_NAME_ENTRY_get_object(...)) when we can return an SBuf (and throw safely).
+
+    const auto str = X509_NAME_ENTRY_get_data(X509_NAME_get_entry(&nm, pos));
+    const auto copyLimit = min(sizeof(buffer), (size_t)ASN1_STRING_length(str));
+    // XXX: truncates on NIL characters, or large entries
+    xstrncpy(buffer, reinterpret_cast<const char *>(ASN1_STRING_get0_data(str)), copyLimit);
+    return (*buffer ? buffer : nullptr);
+}
+
 bool Ssl::sslDateIsInTheFuture(char const * date)
 {
     ASN1_UTCTIME tm;
@@ -1087,20 +1109,16 @@ bool Ssl::certificateMatchesProperties(X509 *cert, CertificateProperties const &
 
 static const char *getSubjectEntry(X509 *x509, int nid)
 {
-    static char name[1024] = ""; // stores common name (CN)
-
     if (!x509)
         return nullptr;
 
-    // TODO: What if the entry is a UTF8String? See X509_NAME_get_index_by_NID(3ssl).
-    const int nameLen = X509_NAME_get_text_by_NID(
-                            X509_get_subject_name(x509),
-                            nid,  name, sizeof(name));
+    const auto nm = X509_get_subject_name(x509);
+    if (!nm) {
+        debugs(83, 3, "missing certificate subject name");
+        return nullptr;
+    }
 
-    if (nameLen > 0)
-        return name;
-
-    return nullptr;
+    return Ssl::GetAttributeByNid(*nm, nid);
 }
 
 const char *Ssl::CommonHostName(X509 *x509)
